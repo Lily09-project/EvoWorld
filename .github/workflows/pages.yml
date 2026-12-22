@@ -30,7 +30,13 @@ jobs:
           git diff --exit-code reports/drought.csv
       - run: pnpm test
       - run: pnpm build
-      - run: pnpm exec playwright install --with-deps chromium
+      - name: Select test browser
+        run: |
+          if google-chrome --version; then
+            echo "BROWSER_CHANNEL=chrome" >> "$GITHUB_ENV"
+          else
+            pnpm exec playwright install --with-deps chromium
+          fi
       - run: node scripts/smoke.mjs
       - name: Write version marker
         run: echo "$GITHUB_SHA" > dist/version.txt
