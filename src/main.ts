@@ -182,12 +182,22 @@ function bars(id: string, genes = false) {
   }
 }
 const reduced = window.matchMedia("(prefers-reduced-motion: reduce)");
-let received = 0;
-function animate() {
-  if (state?.speed && !reduced.matches && !document.hidden) paint();
-  requestAnimationFrame(animate);
+let received = 0,
+  pendingFrame = 0,
+  lastPanel = 0;
+function schedule() {
+  if (!pendingFrame && state?.speed && !reduced.matches && !document.hidden)
+    pendingFrame = requestAnimationFrame(animate);
 }
-requestAnimationFrame(animate);
+function animate() {
+  pendingFrame = 0;
+  if (state?.speed && !reduced.matches && !document.hidden) {
+    paint();
+    schedule();
+  }
+}
+reduced.addEventListener("change", schedule);
+document.addEventListener("visibilitychange", schedule);
 function paint() {
   if (!state) return;
   if (current && following) {
@@ -361,12 +371,19 @@ function render() {
     ["今日出生", w.births],
     ["今日死亡", w.deaths],
   ];
-  get("stats").innerHTML = stats
-    .map(
-      ([s, n]) =>
-        "<div><small>" + s + "</small><strong>" + n + "</strong></div>",
-    )
-    .join("");
+  const counters = get("stats").querySelectorAll("strong");
+  if (counters.length)
+    stats.forEach(([, n], i) => {
+      if (counters[i].textContent !== String(n))
+        counters[i].textContent = String(n);
+    });
+  else
+    get("stats").innerHTML = stats
+      .map(
+        ([s, n]) =>
+          "<div><small>" + s + "</small><strong>" + n + "</strong></div>",
+      )
+      .join("");
   state.worlds.forEach((island, i) => {
     const label = get(i ? "labelB" : "labelA");
     label.textContent =
@@ -447,7 +464,22 @@ worker.onmessage = ({ data }) => {
     waiting = false;
   }
   received = performance.now();
+  const skip =
+    state?.speed &&
+    data.speed === state.speed &&
+    state.worlds.length === data.worlds.length &&
+    !data.worlds[0].reset &&
+    !reduced.matches &&
+    received - lastPanel < 100 &&
+    tab !== "family" &&
+    !tour;
   state = data;
+  schedule();
+  if (skip) {
+    current = world().animals.find((a) => a.id === selected);
+    return;
+  }
+  lastPanel = received;
   render();
 };
 worker.onerror = () => tip("模擬載入失敗，請重新整理。");

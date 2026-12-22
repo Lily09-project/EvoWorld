@@ -154,7 +154,43 @@ export function creature(c: Pen, a: Animal, s: number, time: number) {
   c.restore();
 }
 
-const sprites = new Map<number, HTMLCanvasElement>();
+// Keep the two orientations in the same atlas to avoid a transform per animal.
+const atlas = document.createElement("canvas");
+const cell = 52;
+atlas.width = cell * colors.length * 7;
+atlas.height = cell * 11 * 2;
+const ready = new Set<number>();
+const fruit = document.createElement("canvas");
+fruit.width = fruit.height = 48;
+const fruitPen = fruit.getContext("2d")!;
+fruitPen.translate(24, 24);
+fruitPen.scale(30, 30);
+oval(fruitPen, 0, 0, 0.47, 0.47, "#366d39");
+oval(fruitPen, 0, -0.08, 0.36, 0.36, "#fded73");
+oval(fruitPen, 0.19, -0.53, 0.27, 0.13, "#42753f", -0.5);
+
+function miniature(c: Pen, a: Animal, size: number, time: number) {
+  const phase = Math.round((Math.sin(time * 0.016 + a.id) + 1) * 3);
+  const col = (a.family % colors.length) * 7 + phase;
+  const dir = Math.cos(a.angle) < 0 ? -1 : 1;
+  const row = (Math.round(a.sight) - 2) * 2 + Number(dir === -1);
+  const key = row * colors.length * 7 + col;
+  const x = col * cell,
+    y = row * cell;
+  if (!ready.has(key)) {
+    const pen = atlas.getContext("2d")!;
+    pen.setTransform(dir, 0, 0, 1, x + 26, y + 26);
+    creature(
+      pen,
+      { ...a, angle: 0, id: 0, speed: 8, sight: Math.round(a.sight) },
+      12,
+      Math.asin(phase / 3 - 1) / 0.016,
+    );
+    ready.add(key);
+  }
+  const r = (size * 26) / 12;
+  c.drawImage(atlas, x, y, cell, cell, a.x - r, a.y - r, 2 * r, 2 * r);
+}
 export function draw(
   canvas: HTMLCanvasElement,
   world: Frame,
@@ -176,7 +212,7 @@ export function draw(
     canvas.width = Math.round(width * ratio);
     canvas.height = Math.round(height * ratio);
   }
-  const c = canvas.getContext("2d")!;
+  const c = canvas.getContext("2d", { alpha: false })!;
   c.setTransform(ratio, 0, 0, ratio, 0, 0);
   c.fillStyle = "#407f9c";
   c.fillRect(0, 0, width, height);
@@ -190,12 +226,13 @@ export function draw(
     c.fillStyle = "#ffae4140";
     c.fillRect(0, 0, W, H);
   }
+  const halfWidth = width / scale / 2 + 3,
+    halfHeight = height / scale / 2 + 3;
   for (const i of world.food) {
     const x = (i % W) + 0.5,
       y = Math.floor(i / W) + 0.5;
-    oval(c, x, y, 0.47, 0.47, "#366d39");
-    oval(c, x, y - 0.08, 0.36, 0.36, "#fded73");
-    oval(c, x + 0.19, y - 0.53, 0.27, 0.13, "#42753f", -0.5);
+    if (Math.abs(x - v.x) <= halfWidth && Math.abs(y - v.y) <= halfHeight)
+      c.drawImage(fruit, x - 0.8, y - 0.8, 1.6, 1.6);
   }
   const focus = world.animals.find((a) => a.id === selected);
   if (focus) {
@@ -216,11 +253,15 @@ export function draw(
     }
   }
   for (const a of world.animals) {
-    if (
-      Math.abs(a.x - v.x) > width / scale / 2 + 3 ||
-      Math.abs(a.y - v.y) > height / scale / 2 + 3
-    )
+    if (Math.abs(a.x - v.x) > halfWidth || Math.abs(a.y - v.y) > halfHeight)
       continue;
+    const size = a === focus ? 1.3 : Math.max(0.84, 4 / scale);
+    if (a !== focus && scale < 12 && a.family !== family) {
+      if (family) c.globalAlpha = 0.25;
+      miniature(c, a, size, time);
+      if (family) c.globalAlpha = 1;
+      continue;
+    }
     c.save();
     c.translate(a.x, a.y);
     if (family && a.family !== family) c.globalAlpha = 0.25;
@@ -231,34 +272,7 @@ export function draw(
       c.arc(0, 0, 2.1, 0, 7);
       c.stroke();
     }
-    const size = a === focus ? 1.3 : Math.max(0.84, 4 / scale);
-    if (a !== focus && scale < 12 && world.animals.length > 200) {
-      const phase = Math.round((Math.sin(time * 0.016 + a.id) + 1) * 3);
-      const key =
-        (a.family % colors.length) * 1000 + Math.round(a.sight) * 10 + phase;
-      let sprite = sprites.get(key);
-      if (!sprite) {
-        sprite = document.createElement("canvas");
-        sprite.width = sprite.height = 52;
-        const pen = sprite.getContext("2d")!;
-        pen.translate(26, 26);
-        creature(
-          pen,
-          { ...a, angle: 0, id: 0, speed: 8, sight: Math.round(a.sight) },
-          12,
-          Math.asin(phase / 3 - 1) / 0.016,
-        );
-        sprites.set(key, sprite);
-      }
-      if (Math.cos(a.angle) < 0) c.scale(-1, 1);
-      c.drawImage(
-        sprite,
-        (-size * 26) / 12,
-        (-size * 26) / 12,
-        (size * 52) / 12,
-        (size * 52) / 12,
-      );
-    } else creature(c, a, size, time);
+    creature(c, a, size, time);
     c.restore();
   }
   if (tool !== "pick" && pointer) {
