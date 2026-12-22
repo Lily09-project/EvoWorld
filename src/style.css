@@ -598,3 +598,50 @@ dialog input[type="number"] {
     transition: none !important;
   }
 }
+.extras,
+#guide {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 12px 0;
+}
+.extras button {
+  font-size: 13px;
+  background: #fff;
+}
+#guide {
+  padding: 14px;
+  background: #e0f2dc;
+  border-radius: 15px;
+  justify-content: space-between;
+}
+#guide[hidden],
+.extras [hidden] {
+  display: none;
+}
+#inspect .member {
+  display: block;
+  font-size: 13px;
+  margin-bottom: 5px;
+  border-left: 3px solid #498366;
+}
+#inspect .past {
+  border-color: #ad8860;
+}
+#modal table {
+  width: 100%;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+#modal select {
+  font: inherit;
+  padding: 6px;
+}
+#modal td {
+  padding: 4px;
+  border-bottom: 1px solid #ddd;
+}
+#inspect .row {
+  gap: 4px;
+}

@@ -154,6 +154,7 @@ export function creature(c: Pen, a: Animal, s: number, time: number) {
   c.restore();
 }
 
+const sprites = new Map<number, HTMLCanvasElement>();
 export function draw(
   canvas: HTMLCanvasElement,
   world: Frame,
@@ -162,6 +163,7 @@ export function draw(
   family: number,
   tool: string,
   pointer: number[] | null,
+  time = world.tick * 50,
 ) {
   const width = canvas.clientWidth,
     height = canvas.clientHeight;
@@ -229,12 +231,34 @@ export function draw(
       c.arc(0, 0, 2.1, 0, 7);
       c.stroke();
     }
-    creature(
-      c,
-      a,
-      a === focus ? 1.3 : Math.max(0.84, 4 / scale),
-      world.tick * 50,
-    );
+    const size = a === focus ? 1.3 : Math.max(0.84, 4 / scale);
+    if (a !== focus && scale < 12 && world.animals.length > 200) {
+      const phase = Math.round((Math.sin(time * 0.016 + a.id) + 1) * 3);
+      const key =
+        (a.family % colors.length) * 1000 + Math.round(a.sight) * 10 + phase;
+      let sprite = sprites.get(key);
+      if (!sprite) {
+        sprite = document.createElement("canvas");
+        sprite.width = sprite.height = 52;
+        const pen = sprite.getContext("2d")!;
+        pen.translate(26, 26);
+        creature(
+          pen,
+          { ...a, angle: 0, id: 0, speed: 8, sight: Math.round(a.sight) },
+          12,
+          Math.asin(phase / 3 - 1) / 0.016,
+        );
+        sprites.set(key, sprite);
+      }
+      if (Math.cos(a.angle) < 0) c.scale(-1, 1);
+      c.drawImage(
+        sprite,
+        (-size * 26) / 12,
+        (-size * 26) / 12,
+        (size * 52) / 12,
+        (size * 52) / 12,
+      );
+    } else creature(c, a, size, time);
     c.restore();
   }
   if (tool !== "pick" && pointer) {

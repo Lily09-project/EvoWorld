@@ -27,7 +27,7 @@ jobs:
         if: github.event_name == 'workflow_dispatch'
         run: |
           pnpm experiment
-          git diff --exit-code reports/drought.csv
+          git diff --exit-code -- reports
       - run: pnpm test
       - run: pnpm build
       - name: Select test browser

@@ -77,6 +77,12 @@ let state: State,
   tab = "animal",
   tool = "pick",
   rate = 1;
+let dead: Animal[][] = [],
+  tour = "",
+  waiting = false;
+const all = (i: number) => [...dead[i], ...state.worlds[i].animals];
+const cause = (a: Animal) =>
+  !a.died ? "存活" : a.energy <= 0 ? "能量耗盡" : "壽終";
 let current: Animal | undefined;
 let lastSeen: Animal | undefined;
 let scrubbing = false;
@@ -175,6 +181,13 @@ function bars(id: string, genes = false) {
     ctx.fillText("目前", width - 28, height - 3);
   }
 }
+const reduced = window.matchMedia("(prefers-reduced-motion: reduce)");
+let received = 0;
+function animate() {
+  if (state?.speed && !reduced.matches && !document.hidden) paint();
+  requestAnimationFrame(animate);
+}
+requestAnimationFrame(animate);
 function paint() {
   if (!state) return;
   if (current && following) {
@@ -190,6 +203,12 @@ function paint() {
       family,
       tool,
       pointers[i],
+      reduced.matches
+        ? 0
+        : w.tick * 50 +
+            (state.speed && !w.done
+              ? Math.min(50, performance.now() - received) * state.speed
+              : 0),
     ),
   );
 }
@@ -212,23 +231,33 @@ function inspector() {
     return;
   }
   if (tab === "family") {
+    const tree = all(side)
+      .filter((b) => b.family === a.family)
+      .sort((x, y) => x.id - y.id);
+    const key = [side, a.family, tree.length, relatives.length].join("/");
+    if (box.querySelector(".member") && box.dataset.tree === key) return;
+    box.dataset.tree = key;
     box.innerHTML =
       "<h2>家族 #" +
       a.family +
       " · " +
       relatives.length +
-      " 隻存活</h2><p>選取下方成員查看個體。</p>" +
-      relatives
+      " 隻存活</h2><p>點選成員查看性狀與死因。箭頭左側為親代。</p>" +
+      tree
         .map(
           (b) =>
-            '<button data-id="' +
+            '<button class="member ' +
+            (b.died ? "past" : "") +
+            '" data-id="' +
             b.id +
-            '">#' +
-            b.id +
-            "　親代 " +
-            (b.parent || "—") +
-            "　G" +
+            '">G' +
             b.generation +
+            "　" +
+            (b.parent ? "#" + b.parent + " → " : "") +
+            "#" +
+            b.id +
+            " · " +
+            cause(b) +
             "</button>",
         )
         .join("");
@@ -242,7 +271,11 @@ function inspector() {
     "</h2><small>第 " +
     a.generation +
     " 代　·　" +
-    (!current ? "已死亡" : a.target >= 0 ? "正在覓食" : "探索中") +
+    (!current
+      ? cause(a) + " · 第 " + ((a.died ?? w.tick) / DAY).toFixed(2) + " 天"
+      : a.target >= 0
+        ? "正在覓食"
+        : "探索中") +
     "</small></div></div>";
   const html =
     portrait +
@@ -250,7 +283,7 @@ function inspector() {
     '<meter min="0" max="120" value="' +
     a.energy +
     '"></meter>' +
-    stat("年齡", ((w.tick - a.born) / DAY).toFixed(1) + " 天") +
+    stat("年齡", (((a.died ?? w.tick) - a.born) / DAY).toFixed(1) + " 天") +
     stat(
       "親代 / 子代",
       (a.parent ? "#" + a.parent : "創始者") + " / " + a.children + " 隻",
@@ -259,7 +292,9 @@ function inspector() {
     stat("最大速度", a.speed.toFixed(2) + " 格 / 日") +
     stat("感知半徑", a.sight.toFixed(2) + " 格") +
     stat("繁殖門檻", a.threshold.toFixed(1)) +
-    stat("每日消耗", cost(a).toFixed(2)) +
+    stat("每日消耗", cost(a, state.config.sightCost).toFixed(2)) +
+    stat("出生 / 家族", (a.born / DAY).toFixed(2) + " 天 · #" + a.family) +
+    '<button id="decision">查看感知與決策</button>' +
     '<div class="pair"><button id="track" class="' +
     (following ? "on" : "") +
     '">' +
@@ -300,8 +335,13 @@ function render() {
     );
     selected = center.id;
   }
+  if (!selected && !w.animals.length) selected = dead[side].at(-1)?.id ?? 0;
   current = w.animals.find((a) => a.id === selected);
-  if (current) lastSeen = current;
+  lastSeen = current ?? dead[side].find((a) => a.id === selected);
+  get("switch").hidden = state.worlds.length === 1;
+  get("switch").textContent = side ? "查看 A 島" : "查看 B 島";
+  get("stop").textContent = w.rain === 0 ? "恢復再生" : "停止再生";
+  updateTour();
   get("B").parentElement!.hidden = state.worlds.length === 1;
   get("fork").hidden = state.worlds.length === 2;
   get("title").textContent = state.worlds.length === 2 ? "雙島對照" : "翡翠島";
@@ -309,7 +349,12 @@ function render() {
     "SEED " +
     state.config.seed +
     "   /   " +
-    (state.config.brain ? "神經控制" : "自然演化");
+    (state.config.brain ? "神經控制" : "自然演化") +
+    (state.config.habitat === "oasis"
+      ? " · 綠洲"
+      : state.config.habitat === "sparse"
+        ? " · 稀少資源"
+        : "");
   const stats = [
     ["存活", w.animals.length],
     ["食物", w.food.length],
@@ -331,9 +376,11 @@ function render() {
         ? island.animals.length
           ? "達上限"
           : "已滅絕"
-        : island.rain < 1
-          ? "乾旱"
-          : "正常降雨") +
+        : island.rain === 0
+          ? "停止再生"
+          : island.rain < 1
+            ? "乾旱"
+            : "正常降雨") +
       " · " +
       island.animals.length +
       " 隻";
@@ -354,7 +401,7 @@ function render() {
     b.classList.toggle("on", Number(b.dataset.speed) === rate),
   );
   inspector();
-  paint();
+  if (!state.speed || reduced.matches) paint();
   if (!state.speed || performance.now() - lastChart > 350) {
     lastChart = performance.now();
     bars("chart");
@@ -377,10 +424,29 @@ worker.onmessage = ({ data }) => {
     tip(data.error);
     return;
   }
+  if (data.events) {
+    download(JSON.stringify(data.events, null, 2), "events.json");
+    return;
+  }
   if (data.save) {
     download(JSON.stringify(data.save), "EvoWorld-" + data.save.tick + ".json");
     return;
   }
+  dead = data.worlds.map((w: { dead: Animal[]; reset: boolean }, i: number) => {
+    const list = w.reset ? [] : dead[i];
+    for (const a of w.dead) list.push(a);
+    return list;
+  });
+  if (data.worlds[0].reset) {
+    focus(0);
+    fit();
+    side = 0;
+    rate = 1;
+    get("inspect").replaceChildren();
+    if (!waiting) tour = "";
+    waiting = false;
+  }
+  received = performance.now();
   state = data;
   render();
 };
@@ -476,6 +542,44 @@ buttons("[data-speed]").forEach(
 get("inspect").onclick = (e) => {
   const el = (e.target as HTMLElement).closest("button");
   if (!el) return;
+  if (el.id === "decision" && lastSeen) {
+    const a = lastSeen;
+    modal(
+      "<h2>生物 #" +
+        a.id +
+        " 的決策</h2>" +
+        (state.config.brain
+          ? (a.decision
+              ?.map(
+                (v, i) =>
+                  "<p>" +
+                  [
+                    "能量",
+                    "年齡",
+                    "前後",
+                    "左右",
+                    "看見食物",
+                    "食物密度",
+                    "同類密度",
+                    "邊界距離",
+                    "轉向輸出",
+                    "速度比例",
+                  ][i] +
+                  "　" +
+                  v.toFixed(3) +
+                  "</p>",
+              )
+              .join("") ?? "等待第一次決策")
+          : "<p>" +
+            (a.target < 0 ? "沿路搜尋" : "前往食物格 " + a.target) +
+            " · 速度 " +
+            a.v.toFixed(2) +
+            " 格／日</p><p>探索轉向機率 " +
+            (a.turn * 100).toFixed(1) +
+            "%</p>"),
+    );
+    return;
+  }
   if (el.dataset.id) focus(Number(el.dataset.id));
   if (el.id === "track" && current) {
     following = !following;
@@ -512,7 +616,7 @@ function reset(config: Config) {
 get("restart").onclick = () => reset(state.config);
 get("new").onclick = () => {
   modal(
-    '<h2>建立新世界</h2><form id="setup"><label>世界種子<input required type="number" id="number" min="0" max="2147483647" value="' +
+    '<h2>建立新世界</h2><form id="setup"><label>棲地 <select id="habitat"><option value="grass">草原</option><option value="oasis">零散綠洲</option><option value="sparse">稀少資源</option></select></label><label><input type="checkbox" id="clone"> 相同基因型起步</label><label>世界種子<input required type="number" id="number" min="0" max="2147483647" value="' +
       Math.floor(Math.random() * 1e6) +
       '"></label><label>初始生物數<input required type="number" id="count" min="1" max="500" value="120"></label><label>性狀突變率 (%)<input required type="number" id="mutation" min="0" max="100" value="8"></label><label><input id="brain" type="checkbox"> 神經控制器（實驗性）</label><button class="primary">開始演化</button></form>',
   );
@@ -523,6 +627,8 @@ get("new").onclick = () => {
       seed: input("number").valueAsNumber,
       count: input("count").valueAsNumber,
       mutation: input("mutation").valueAsNumber / 100,
+      habitat: input("habitat").value as Config["habitat"],
+      clone: input("clone").checked,
       brain: input("brain").checked,
     });
   };
@@ -548,6 +654,7 @@ input("file").onchange = async () => {
     input("file").value = "";
   }
 };
+get("events").onclick = () => send("events");
 get("csv").onclick = () => {
   const rows = state.worlds.flatMap((w, i) =>
     w.history.map((r) =>
@@ -650,4 +757,175 @@ document.onvisibilitychange = () => {
 window.onresize = () => {
   lastChart = -1000;
   render();
+};
+get("switch").onclick = () => {
+  choose(1 - side);
+  render();
+};
+get("stop").onclick = () =>
+  send("edit", { side, kind: "rain", value: world().rain === 0 ? 1 : 0 });
+get("tour").onclick = () => {
+  tour = "start";
+  waiting = true;
+  send("tour");
+};
+function updateTour() {
+  const g = get("guide");
+  g.hidden = !tour;
+  if (!tour || waiting) return;
+  let msg = "",
+    label = "",
+    action = () => {};
+  if (tour === "start") {
+    msg =
+      "1 / 3　種子 2048，第 20 天。選取任一生物，或跟隨目前選取的 #" +
+      selected +
+      "。";
+    label = "跟隨個體";
+    action = () => {
+      following = true;
+      view.z = 2.5;
+      tour = "follow";
+      render();
+    };
+  } else if (state.worlds.length === 1) {
+    msg = "2 / 3　白圈是感知範圍。分岔後，B 島食物再生機率從 46% 降為 23%。";
+    label = "建立乾旱對照";
+    action = () => get("fork").click();
+  } else if (state.tick < 100 * DAY) {
+    msg = "3 / 3　可用 16× 觀察變化，或直接模擬至第 100 天。";
+    label = "算到第 100 天";
+    action = () => {
+      send("finish");
+      tip("正在逐步計算雙島…");
+    };
+  } else {
+    const [a, b] = state.worlds.map((w) => w.animals.length);
+    msg =
+      "第 " +
+      (state.tick / DAY).toFixed(1) +
+      " 天 · A 島 " +
+      a +
+      " 隻，B 島 " +
+      b +
+      " 隻，差值 " +
+      (b - a) +
+      "。一次結果無法證明性狀受到選擇。";
+    label = "回看第 20 天";
+    action = () => {
+      tour = "";
+      send("seek", { tick: 20 * DAY });
+    };
+  }
+  if (g.dataset.msg === msg) return;
+  g.dataset.msg = msg;
+  g.textContent = msg;
+  const next = document.createElement("button"),
+    exit = document.createElement("button");
+  next.className = "primary";
+  next.textContent = label;
+  next.onclick = action;
+  exit.textContent = "結束導覽";
+  exit.onclick = () => {
+    tour = "";
+    g.hidden = true;
+  };
+  g.append(next, exit);
+}
+get("records").onclick = () =>
+  download(
+    [
+      "島,ID,親代,家族,代,出生步,死亡步,狀態,子代,速度,感知,門檻,探索",
+      ...state.worlds.flatMap((_, i) =>
+        all(i).map((a) =>
+          [
+            i ? "B" : "A",
+            a.id,
+            a.parent,
+            a.family,
+            a.generation,
+            a.born,
+            a.died,
+            cause(a),
+            a.children,
+            a.speed,
+            a.sight,
+            a.threshold,
+            a.turn,
+          ].join(","),
+        ),
+      ),
+    ].join("\n"),
+    "family.csv",
+  );
+get("data").onclick = () =>
+  modal(
+    "<h2>族群與感知分布</h2>" +
+      state.worlds
+        .map(
+          (w, i) =>
+            "<h3>" +
+            (i ? "B" : "A") +
+            " 島</h3><p>" +
+            Array.from(
+              { length: 10 },
+              (_, j) =>
+                j +
+                2 +
+                "～" +
+                (j + 3) +
+                " 格 " +
+                w.animals.filter(
+                  (a) => Math.min(11, Math.floor(a.sight)) === j + 2,
+                ).length +
+                " 隻",
+            ).join(" · ") +
+            "</p><table><tr><th>天</th><th>存活</th><th>出生</th><th>死亡</th><th>食物</th></tr>" +
+            w.history
+              .map(
+                (r) =>
+                  "<tr>" +
+                  [r.day, r.count, r.births, r.deaths, r.food]
+                    .map((n) => "<td>" + n + "</td>")
+                    .join("") +
+                  "</tr>",
+              )
+              .join("") +
+            "</table>",
+        )
+        .join(""),
+  );
+get("png").onclick = () => {
+  const out = document.createElement("canvas");
+  out.width = 1200;
+  out.height = 790;
+  const c = out.getContext("2d")!;
+  c.fillStyle = "#fafbf5";
+  c.fillRect(0, 0, 1200, 790);
+  c.fillStyle = "#154b37";
+  c.font = "bold 28px system-ui";
+  c.fillText(
+    "EvoWorld   /   SEED " +
+      state.config.seed +
+      "   ·   " +
+      get("day").textContent,
+    32,
+    50,
+  );
+  const width = 1140 / state.worlds.length;
+  state.worlds.forEach((_, i) => {
+    c.fillStyle = i ? "#ac5421" : "#28765c";
+    c.fillText(get(i ? "labelB" : "labelA").textContent!, 30 + i * width, 102);
+    c.drawImage(canvas(i ? "B" : "A"), 30 + i * width, 125, width - 4, 360);
+  });
+  bars("chart");
+  bars("genes", true);
+  ["chart", "genes"].forEach((id, i) => {
+    c.fillText(i ? "感知半徑（格）" : "存活數（隻）", 32 + i * 580, 535);
+    c.drawImage(canvas(id), 30 + i * 580, 550, 550, 210);
+  });
+  const link = document.createElement("a");
+  link.download = "EvoWorld.png";
+  link.href = out.toDataURL();
+  link.click();
 };

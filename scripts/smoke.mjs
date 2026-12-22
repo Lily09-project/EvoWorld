@@ -13,7 +13,8 @@ const url =
   process.argv[2] ||
   "http://127.0.0.1:" + server.httpServer.address().port + "/" + project + "/";
 const browser = await chromium.launch({
-  channel: process.platform === "win32" ? "chrome" : process.env.BROWSER_CHANNEL,
+  channel:
+    process.platform === "win32" ? "chrome" : process.env.BROWSER_CHANNEL,
 });
 const errors = [];
 mkdirSync(".local", { recursive: true });
@@ -22,7 +23,8 @@ if (captures) mkdirSync("docs/screenshots", { recursive: true });
 try {
   for (const [name, width, height] of [
     ["desktop", 1440, 900],
-    ["mobile", 390, 844],
+    ["tablet", 768, 1024],
+    ["mobile", 375, 844],
   ]) {
     const page = await browser.newPage({
       viewport: { width, height },
@@ -67,6 +69,25 @@ try {
     await page.locator("#number").fill("123");
     await page.locator("#setup button").click();
     await page.getByText(/SEED 123/).waitFor();
+    await page.locator("#tour").click();
+    const next = page.locator("#guide .primary");
+    await next.click();
+    await next.click();
+    await next.click();
+    await page.getByText("回看第 20 天").waitFor();
+    await page.locator('[data-tab="family"]').click();
+    await page.locator(".member").first().click();
+    await page.locator("#decision").click();
+    await page.keyboard.press("Escape");
+    for (const button of ["png", "records", "csv"]) {
+      const pending = page.waitForEvent("download");
+      await page.locator("#" + button).click();
+      assert.equal(await (await pending).failure(), null);
+    }
+    await next.click();
+    await page.getByText("第 20.0 天", { exact: true }).waitFor();
+    await page.locator("#stop").click();
+    await page.getByText("恢復再生").waitFor();
     console.log(name, "passed");
     await page.close();
   }

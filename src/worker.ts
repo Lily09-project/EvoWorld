@@ -1,5 +1,13 @@
-import { advance, apply, create, DAY, step } from "./engine.ts";
-import { fresh, replay, frame, finished, validate } from "./session.ts";
+import { advance, apply, create, DAY } from "./engine.ts";
+import {
+  checkpoint,
+  type Snapshot,
+  fresh,
+  replay,
+  frame,
+  finished,
+  validate,
+} from "./session.ts";
 import type { Log } from "./session.ts";
 let log = fresh(),
   worlds = [create(log.config)];
@@ -8,22 +16,49 @@ let speed = 1,
   fraction = 0;
 const archives: Log[] = [];
 let lastSent = 0;
+let marks: Snapshot[] = [],
+  sent: number[] = [];
+function mark() {
+  if (log.tick && log.tick % (5 * DAY) === 0) {
+    marks.push(checkpoint(worlds, log.tick, log.commands.length));
+    if (marks.length > 20) marks.shift();
+  }
+}
+function progress(to: number) {
+  while (log.tick < to && !worlds.every(finished)) {
+    const end = Math.min(to, (Math.floor(log.tick / (5 * DAY)) + 1) * 5 * DAY);
+    worlds.forEach((w) => advance(w, end));
+    log.tick = Math.max(...worlds.map((w) => w.tick));
+    mark();
+  }
+}
+
 function emit(force = false) {
   const now = performance.now();
   if (force || now - lastSent > 43) {
     self.postMessage({
-      worlds: worlds.map(frame),
+      worlds: worlds.map((w, i) => ({
+        ...frame(w),
+        reset: sent[i] === undefined,
+        dead: w.dead.slice(sent[i] ?? 0),
+      })),
       config: log.config,
       speed,
       tick: log.tick,
       fork: log.fork,
       archives: archives.map((a) => a.tick),
     });
+    sent = worlds.map((w) => w.dead.length);
     lastSent = now;
   }
 }
-function restore(next: Log) {
-  const rebuilt = replay(next);
+function restore(next: Log, seek = false) {
+  const rebuilt = replay(
+    next,
+    seek ? marks.findLast((p) => p.tick <= next.tick) : undefined,
+  );
+  sent = [];
+  marks = seek ? marks.filter((p) => p.tick <= next.tick) : [];
   worlds = rebuilt;
   log = next;
   speed = 0;
@@ -49,6 +84,17 @@ function command(
 self.onmessage = ({ data: m }) => {
   try {
     switch (m.type) {
+      case "tour": {
+        saveBranch();
+        restore(fresh());
+        progress(20 * DAY);
+        break;
+      }
+      case "finish": {
+        speed = 0;
+        progress(100 * DAY);
+        break;
+      }
       case "new": {
         const next = fresh(m.config);
         validate(next);
@@ -62,11 +108,10 @@ self.onmessage = ({ data: m }) => {
         break;
       case "step":
         speed = 0;
-        worlds.forEach(step);
-        log.tick = Math.max(...worlds.map((w) => w.tick));
+        progress(Math.min(2000000, log.tick + 1));
         break;
       case "fork":
-        if (!worlds[1]) {
+        if (!worlds[1] && log.commands.length < 10000) {
           log.fork = log.tick;
           worlds.push(structuredClone(worlds[0]));
           command(1, "rain", 0, 0, 0.5);
@@ -78,12 +123,15 @@ self.onmessage = ({ data: m }) => {
       case "seek": {
         const at = Math.min(log.tick, m.tick);
         saveBranch();
-        restore({
-          ...log,
-          tick: at,
-          fork: log.fork !== null && log.fork <= at ? log.fork : null,
-          commands: log.commands.filter((c) => c.tick <= at),
-        });
+        restore(
+          {
+            ...log,
+            tick: at,
+            fork: log.fork !== null && log.fork <= at ? log.fork : null,
+            commands: log.commands.filter((c) => c.tick <= at),
+          },
+          true,
+        );
         break;
       }
       case "branch": {
@@ -94,6 +142,18 @@ self.onmessage = ({ data: m }) => {
         }
         break;
       }
+      case "events":
+        self.postMessage({
+          events: {
+            log,
+            islands: worlds.map((w) => ({
+              tick: w.tick,
+              events: w.events,
+              count: w.animals.length,
+            })),
+          },
+        });
+        break;
       case "save":
         self.postMessage({ save: log });
         break;
@@ -123,8 +183,7 @@ setInterval(() => {
   }
   if (speed && steps > 0) {
     fraction -= steps;
-    for (const world of worlds) advance(world, log.tick + steps);
-    log.tick = Math.max(...worlds.map((w) => w.tick));
+    progress(log.tick + steps);
     if (worlds.every(finished) || log.tick >= 2000000) speed = 0;
     emit(!speed);
   }

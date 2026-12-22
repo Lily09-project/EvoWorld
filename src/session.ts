@@ -2,6 +2,7 @@ import { advance, apply, create, defaults, DAY, LIMIT } from "./engine.ts";
 import type { Action, Config, World } from "./engine.ts";
 export type Log = {
   version: 1;
+  engine?: string;
   config: Config;
   tick: number;
   fork: number | null;
@@ -12,6 +13,10 @@ export function validate(input: Log) {
     Number.isSafeInteger(n) && n >= min && n <= max;
   if (
     input.version !== 1 ||
+    (input.engine !== undefined && input.engine !== "1.0.0") ||
+    ![undefined, "grass", "sparse", "oasis"].includes(input.config.habitat) ||
+    ![undefined, true, false].includes(input.config.clone) ||
+    ![undefined, 0.05, 0.1].includes(input.config.sightCost) ||
     !int(input.tick, 0, 2000000) ||
     !int(input.config.seed, 0, 2147483647) ||
     !int(input.config.count, 1, 500) ||
@@ -31,7 +36,8 @@ export function validate(input: Log) {
       !int(c.tick, last, input.tick) ||
       !int(c.side, 0, 1) ||
       !["feed", "clear", "rain"].includes(c.kind) ||
-      ![0.5, 1].includes(c.value) ||
+      ![0, 0.5, 1].includes(c.value) ||
+      c.y > 100 ||
       ![c.x, c.y].every((n) => Number.isFinite(n) && n >= 0 && n <= 160) ||
       (c.side === 1 && (input.fork === null || c.tick < input.fork))
     )
@@ -42,14 +48,38 @@ export function validate(input: Log) {
   if (input.fork !== firstB) throw Error("分岔紀錄不一致");
 }
 export function fresh(config = defaults): Log {
-  return { version: 1, config, tick: 0, fork: null, commands: [] };
+  return {
+    version: 1,
+    engine: "1.0.0",
+    config,
+    tick: 0,
+    fork: null,
+    commands: [],
+  };
 }
-export function replay(log: Log) {
+export type Snapshot = { tick: number; offset: number; worlds: World[] };
+export function checkpoint(
+  worlds: World[],
+  tick: number,
+  offset: number,
+): Snapshot {
+  return {
+    tick,
+    offset,
+    worlds: worlds.map((w) => ({
+      ...structuredClone({ ...w, dead: [] }),
+      dead: w.dead.slice(),
+    })),
+  };
+}
+export function replay(log: Log, point?: Snapshot) {
   validate(log);
-  const worlds = [create(log.config)];
+  const worlds = point
+    ? checkpoint(point.worlds, point.tick, point.offset).worlds
+    : [create(log.config)];
   const run = (until: number) => worlds.forEach((w) => advance(w, until));
   // A fork is recorded by the first B intervention, after any same-tick A edits.
-  for (const command of log.commands) {
+  for (const command of log.commands.slice(point?.offset ?? 0)) {
     run(command.tick);
     if (command.side === 1 && !worlds[1])
       worlds.push(structuredClone(worlds[0]));
