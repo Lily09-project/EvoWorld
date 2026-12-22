@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="zh-Hant">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>EvoWorld · 人工生命演化模擬器</title>
+  </head>
+  <body>
+    <header>
+      <div class="brand"><i data-lucide="sprout"></i>EvoWorld</div>
+      <span class="tagline">人工生命演化模擬器</span>
+      <div class="actions">
+        <button id="history"><i data-lucide="history"></i>歷史</button
+        ><button id="save"><i data-lucide="download"></i>存檔</button
+        ><button id="load"><i data-lucide="upload"></i>讀檔</button
+        ><button id="help" aria-label="操作說明">
+          <i data-lucide="circle-help"></i></button
+        ><button class="primary" id="new">
+          <i data-lucide="plus"></i>新世界
+        </button>
+      </div>
+    </header>
+    <main>
+      <section class="top">
+        <div>
+          <div id="seed"></div>
+          <h1 id="title">翡翠群島</h1>
+        </div>
+        <div class="stats" id="stats"></div>
+        <button class="primary fork" id="fork">
+          <i data-lucide="git-fork"></i>分岔世界
+        </button>
+      </section>
+      <div class="layout">
+        <div class="field">
+          <div class="worlds">
+            <section>
+              <canvas id="A" aria-label="A 島"></canvas><b id="labelA"></b>
+            </section>
+            <section hidden>
+              <canvas id="B" aria-label="B 島"></canvas><b id="labelB"></b>
+            </section>
+          </div>
+          <div class="zoom">
+            <button id="in" aria-label="放大"><i data-lucide="plus"></i></button
+            ><button id="out" aria-label="縮小">
+              <i data-lucide="minus"></i></button
+            ><button id="reset" aria-label="全景">
+              <i data-lucide="scan"></i>
+            </button>
+          </div>
+          <div class="tool">
+            <button data-tool="pick" class="on">
+              <i data-lucide="mouse-pointer-2"></i>觀察</button
+            ><button data-tool="feed"><i data-lucide="apple"></i>補食</button
+            ><button data-tool="clear"><i data-lucide="eraser"></i>枯萎</button
+            ><button id="rain">
+              <i data-lucide="sun"></i><span>乾旱</span>
+            </button>
+          </div>
+        </div>
+        <aside>
+          <div class="tabs">
+            <button data-tab="animal" class="on">個體</button
+            ><button data-tab="family">家族</button
+            ><button data-tab="events">紀錄</button>
+          </div>
+          <div id="inspect"></div>
+        </aside>
+      </div>
+      <section class="controls">
+        <button class="primary" id="play" aria-label="播放或暫停"></button
+        ><button id="step" aria-label="單步">
+          <i data-lucide="step-forward"></i>
+        </button>
+        <div class="speeds">
+          <button data-speed="1">1×</button><button data-speed="4">4×</button
+          ><button data-speed="16">16×</button>
+        </div>
+        <div class="time">
+          <strong id="day"></strong
+          ><input
+            type="range"
+            id="scrub"
+            min="0"
+            max="0"
+            value="0"
+            aria-label="回到歷史時間"
+          />
+        </div>
+        <button id="restart" title="同種子重開">
+          <i data-lucide="rotate-ccw"></i>重開
+        </button>
+      </section>
+      <section class="charts">
+        <div>
+          <h2>族群變化 <span id="legend"></span></h2>
+          <canvas id="chart"></canvas>
+        </div>
+        <div>
+          <h2>性狀分布 <small>感知半徑 · 格</small></h2>
+          <canvas id="genes"></canvas>
+        </div>
+      </section>
+      <footer>
+        每 10 秒一個模擬日 · 影響生存的規則與推論範圍見
+        <a href="https://github.com/Lily09-project/EvoWorld/blob/main/PLAN.md"
+          >模擬方法</a
+        ><button id="csv">下載逐日 CSV</button>
+      </footer>
+    </main>
+    <input type="file" accept=".json" id="file" hidden />
+    <dialog>
+      <form method="dialog">
+        <button class="close" aria-label="關閉">×</button>
+      </form>
+      <div id="modal"></div>
+    </dialog>
+    <div id="tip" role="status"></div>
+    <script type="module" src="./src/main.ts"></script>
+  </body>
+</html>

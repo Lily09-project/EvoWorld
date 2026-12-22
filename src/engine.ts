@@ -1,0 +1,386 @@
+export const W = 160,
+  H = 100,
+  DAY = 200,
+  LIMIT = 2000;
+export const clamp = (x: number, min: number, max: number) =>
+  Math.max(min, Math.min(x, max));
+export type Config = {
+  seed: number;
+  count: number;
+  mutation: number;
+  brain: boolean;
+};
+export const defaults: Config = {
+  seed: 2048,
+  count: 120,
+  mutation: 0.08,
+  brain: false,
+};
+export type Action = {
+  tick: number;
+  kind: "rain" | "feed" | "clear";
+  value: number;
+  x: number;
+  y: number;
+};
+export type Genes = {
+  speed: number;
+  sight: number;
+  threshold: number;
+  turn: number;
+};
+export type Animal = Genes & {
+  id: number;
+  family: number;
+  parent: number;
+  generation: number;
+  born: number;
+  lastBirth: number;
+  x: number;
+  y: number;
+  angle: number;
+  v: number;
+  energy: number;
+  target: number;
+  children: number;
+  weights: number[];
+};
+export type RecordRow = {
+  day: number;
+  count: number;
+  births: number;
+  deaths: number;
+  food: number;
+  sight: number;
+  speed: number;
+};
+export type World = {
+  config: Config;
+  tick: number;
+  next: number;
+  rain: number;
+  animals: Animal[];
+  food: Set<number>;
+  patches: Set<number>[];
+  history: RecordRow[];
+  events: string[];
+  births: number;
+  deaths: number;
+};
+export function random(
+  seed: number,
+  step: number,
+  id: number,
+  channel: number,
+) {
+  let h =
+    seed ^
+    Math.imul(step, 0x9e3779b1) ^
+    Math.imul(id, 0x85ebca6b) ^
+    Math.imul(channel, 0xc2b2ae35);
+  h = Math.imul(h ^ (h >>> 16), 0x7feb352d);
+  h = Math.imul(h ^ (h >>> 15), 0x846ca68b);
+  return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+}
+
+export function coast(x: number, y: number) {
+  const u = (x - 80) / 74,
+    v = (y - 50) / 44;
+  return (
+    1 -
+    u * u -
+    v * v +
+    0.1 * Math.sin(x * 0.16 + y * 0.11) +
+    0.065 * Math.cos(y * 0.36 - x * 0.07) +
+    0.035 * Math.sin(x * 0.52 - y * 0.39)
+  );
+}
+export function land(x: number, y: number) {
+  return x >= 1 && x < W - 1 && y >= 1 && y < H - 1 && coast(x, y) > 0;
+}
+const cells = Array.from({ length: W * H }, (_, i) => i).filter((i) =>
+  land((i % W) + 0.5, Math.floor(i / W) + 0.5),
+);
+const patch = (x: number, y: number) =>
+  Math.floor(x / 10) + Math.floor(y / 10) * 16;
+function setFood(w: World, i: number, on: boolean) {
+  const bucket = w.patches[patch(i % W, Math.floor(i / W))];
+  if (on) {
+    w.food.add(i);
+    bucket.add(i);
+  } else {
+    w.food.delete(i);
+    bucket.delete(i);
+  }
+}
+export function nearest(w: World, a: Animal) {
+  let best = a.sight * a.sight,
+    target = -1;
+  for (
+    let by = Math.max(0, Math.floor((a.y - a.sight) / 10));
+    by <= Math.min(9, Math.floor((a.y + a.sight) / 10));
+    by++
+  ) {
+    for (
+      let bx = Math.max(0, Math.floor((a.x - a.sight) / 10));
+      bx <= Math.min(15, Math.floor((a.x + a.sight) / 10));
+      bx++
+    ) {
+      for (const i of w.patches[bx + by * 16]) {
+        const d =
+          ((i % W) + 0.5 - a.x) ** 2 + (Math.floor(i / W) + 0.5 - a.y) ** 2;
+        if (d < best || (d === best && (target < 0 || i < target))) {
+          best = d;
+          target = i;
+        }
+      }
+    }
+  }
+  return target;
+}
+function report(w: World) {
+  const count = w.animals.length;
+  const mean = (key: "speed" | "sight") =>
+    count ? w.animals.reduce((s, a) => s + a[key], 0) / count : 0;
+  w.history.push({
+    day: w.tick / DAY,
+    count,
+    births: w.births,
+    deaths: w.deaths,
+    food: w.food.size,
+    sight: mean("sight"),
+    speed: mean("speed"),
+  });
+  if (w.history.length > 401) w.history.shift();
+  w.births = 0;
+  w.deaths = 0;
+}
+export function create(config: Config = defaults): World {
+  const w: World = {
+    config: { ...config },
+    tick: 0,
+    next: 1,
+    rain: 1,
+    animals: [],
+    food: new Set(),
+    patches: Array.from({ length: 160 }, () => new Set()),
+    history: [],
+    events: [],
+    births: 0,
+    deaths: 0,
+  };
+  const seed = config.seed;
+  for (const i of cells)
+    if (random(seed, 0, i, 51) < 0.018) setFood(w, i, true);
+  for (let j = 0; j < config.count; j++) {
+    const id = w.next++,
+      g = (n: number) => random(seed, 0, j % 40, n);
+    const cell = cells[Math.floor(random(seed, 0, id, 54) * cells.length)];
+    w.animals.push({
+      id,
+      family: id,
+      parent: 0,
+      generation: 1,
+      born: 0,
+      lastBirth: 0,
+      x: (cell % W) + 0.5,
+      y: Math.floor(cell / W) + 0.5,
+      speed: 6 + 4 * g(1),
+      sight: 4 + 4 * g(2),
+      threshold: 80 + 15 * g(3),
+      turn: 0.1 + 0.3 * g(4),
+      angle: random(seed, 0, id, 55) * Math.PI * 2,
+      energy: 60,
+      target: -1,
+      children: 0,
+      v: 0,
+      weights: config.brain
+        ? Array.from({ length: 68 }, (_, i) => g(100 + i) * 2 - 1)
+        : [],
+    });
+  }
+  report(w);
+  return w;
+}
+function event(w: World, label: string) {
+  w.events.unshift("第 " + (w.tick / DAY).toFixed(1) + " 天 · " + label);
+  w.events.length = Math.min(w.events.length, 60);
+}
+export function apply(w: World, action: Action) {
+  if (action.kind === "rain") {
+    w.rain = action.value;
+    event(w, w.rain < 1 ? "乾旱開始，食物再生減半" : "降雨恢復");
+    return;
+  }
+  for (const cell of cells) {
+    if (
+      ((cell % W) + 0.5 - action.x) ** 2 +
+        (Math.floor(cell / W) + 0.5 - action.y) ** 2 >
+      36
+    )
+      continue;
+    if (
+      action.kind === "clear" ||
+      random(w.config.seed, w.tick, cell, 56) < 0.22
+    )
+      setFood(w, cell, action.kind === "feed");
+  }
+  event(w, action.kind === "feed" ? "補充食物" : "局部枯萎");
+}
+function child(w: World, a: Animal) {
+  const rng = (index: number) => random(w.config.seed, w.tick, a.id, index);
+  const mutate = (value: number, lo: number, hi: number, n: number) =>
+    rng(n) < w.config.mutation
+      ? clamp(value + (rng(n + 1) - 0.5) * (hi - lo) * 0.1, lo, hi)
+      : value;
+  const baby: Animal = {
+    ...a,
+    id: w.next++,
+    parent: a.id,
+    generation: a.generation + 1,
+    born: w.tick,
+    lastBirth: w.tick,
+    angle: rng(60) * Math.PI * 2,
+    energy: 40,
+    children: 0,
+    v: 0,
+    target: -1,
+    speed: mutate(a.speed, 3, 16, 10),
+    sight: mutate(a.sight, 2, 12, 12),
+    threshold: mutate(a.threshold, 65, 115, 14),
+    turn: mutate(a.turn, 0, 1, 16),
+    weights: a.weights.map((v, i) =>
+      w.config.mutation > 0 && rng(100 + i) < 0.03
+        ? clamp(v + (rng(200 + i) - 0.5) * 0.3, -3, 3)
+        : v,
+    ),
+  };
+  const x = a.x + Math.cos(baby.angle),
+    y = a.y + Math.sin(baby.angle);
+  if (land(x, y)) {
+    baby.x = x;
+    baby.y = y;
+  }
+  a.children++;
+  a.lastBirth = w.tick;
+  a.energy -= 45;
+  w.births++;
+  if (baby.generation > 1 && w.births === 1)
+    event(
+      w,
+      "#" + a.id + " 誕下 #" + baby.id + "（第 " + baby.generation + " 代）",
+    );
+  return baby;
+}
+function neural(w: World, a: Animal, dx: number, dy: number) {
+  const cos = Math.cos(a.angle),
+    sin = Math.sin(a.angle);
+  const radius2 = a.sight ** 2;
+  let neighbors = 0,
+    food = 0;
+  for (const b of w.animals)
+    if (a !== b && (a.x - b.x) ** 2 + (a.y - b.y) ** 2 <= radius2) neighbors++;
+  for (const i of w.food)
+    if (
+      ((i % W) + 0.5 - a.x) ** 2 + (Math.floor(i / W) + 0.5 - a.y) ** 2 <=
+      radius2
+    )
+      food++;
+  let edge = 0;
+  while (edge < a.sight && land(a.x + cos * edge, a.y + sin * edge)) edge++;
+  const inputs = [
+    a.energy / 120,
+    (w.tick - a.born) / (60 * DAY),
+    (dx * cos + dy * sin) / a.sight,
+    (dy * cos - dx * sin) / a.sight,
+    Number(a.target >= 0),
+    Math.min(1, food / 6),
+    Math.min(1, neighbors / 6),
+    Math.min(1, edge / a.sight),
+  ];
+  let cursor = 0;
+  const layer = (values: number[], size: number) =>
+    Array.from({ length: size }, () => {
+      let sum = a.weights[cursor++];
+      for (const x of values) sum += a.weights[cursor++] * x;
+      return Math.tanh(sum);
+    });
+  const [turn, speed] = layer(layer(inputs, 6), 2);
+  a.angle += turn * 0.55;
+  a.v = (a.speed * (speed + 1)) / 2;
+}
+export const cost = (a: Animal) => 3 + 0.035 * a.v ** 2 + 0.05 * a.sight ** 2;
+export function step(w: World) {
+  if (!w.animals.length || w.animals.length >= LIMIT) return;
+  const tick = ++w.tick,
+    seed = w.config.seed;
+  const cell = cells[Math.floor(random(seed, tick, 0, 1) * cells.length)];
+  if (random(seed, tick, 0, 2) < 0.46 * w.rain) setFood(w, cell, true);
+  const claims = new Map<number, { animal: Animal; d: number }>();
+  for (const a of w.animals) {
+    if (tick % 5 === 1 || (a.target >= 0 && !w.food.has(a.target))) {
+      a.target = nearest(w, a);
+      const dx = a.target < 0 ? 0 : (a.target % W) + 0.5 - a.x,
+        dy = a.target < 0 ? 0 : Math.floor(a.target / W) + 0.5 - a.y;
+      if (w.config.brain) neural(w, a, dx, dy);
+      else {
+        a.v = a.speed;
+        if (a.target >= 0) a.angle = Math.atan2(dy, dx);
+        else if (tick % 10 === 1 && random(seed, tick, a.id, 3) < a.turn)
+          a.angle += (random(seed, tick, a.id, 4) - 0.5) * 1.6;
+      }
+    }
+  }
+  for (const a of w.animals) {
+    const x = a.x + (Math.cos(a.angle) * a.v) / DAY,
+      y = a.y + (Math.sin(a.angle) * a.v) / DAY;
+    if (land(x, y)) {
+      a.x = x;
+      a.y = y;
+    } else {
+      a.angle =
+        Math.atan2(50 - a.y, 80 - a.x) + (random(seed, tick, a.id, 5) - 0.5);
+      a.target = -1;
+    }
+    a.energy -= cost(a) / DAY;
+    const i = Math.floor(a.x) + Math.floor(a.y) * W;
+    if (!w.food.has(i)) continue;
+    const d = ((a.x % 1) - 0.5) ** 2 + ((a.y % 1) - 0.5) ** 2;
+    const prior = claims.get(i);
+    if (
+      d <= 0.45 ** 2 &&
+      (!prior ||
+        d < prior.d ||
+        (d === prior.d &&
+          random(seed, tick, a.id, 6) < random(seed, tick, prior.animal.id, 6)))
+    )
+      claims.set(i, { animal: a, d });
+  }
+  for (const [i, { animal }] of claims) {
+    animal.energy = Math.min(120, animal.energy + 18);
+    setFood(w, i, false);
+  }
+  const next: Animal[] = [];
+  for (const a of w.animals) {
+    const age = tick - a.born;
+    if (a.energy <= 0 || age >= 60 * DAY) {
+      w.deaths++;
+      if (w.deaths === 1 || w.animals.length < 6)
+        event(w, "#" + a.id + (a.energy <= 0 ? " 耗盡能量" : " 壽終"));
+      continue;
+    }
+    next.push(a);
+    if (
+      age >= 3 * DAY &&
+      tick - a.lastBirth >= 2 * DAY &&
+      a.energy >= a.threshold
+    )
+      next.push(child(w, a));
+  }
+  w.animals = next;
+  if (tick % DAY === 0) report(w);
+}
+export function advance(w: World, target: number) {
+  while (w.tick < target && w.animals.length && w.animals.length < LIMIT)
+    step(w);
+}

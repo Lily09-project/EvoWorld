@@ -1,0 +1,653 @@
+import "./style.css";
+import { localWorld } from "./storage.ts";
+import {
+  createIcons,
+  createElement,
+  Sprout,
+  History,
+  Download,
+  Upload,
+  CircleHelp,
+  Plus,
+  GitFork,
+  Minus,
+  Scan,
+  MousePointer2,
+  Apple,
+  Eraser,
+  Sun,
+  StepForward,
+  RotateCcw,
+  Pause,
+  Play,
+} from "lucide";
+import { clamp, cost, DAY, defaults } from "./engine.ts";
+import type { Animal, Config } from "./engine.ts";
+import type { Frame, Log } from "./session.ts";
+import { creature, draw, unit } from "./art.ts";
+
+const get = (id: string) => document.getElementById(id)!;
+const canvas = (id: string) => get(id) as HTMLCanvasElement;
+const input = (id: string) => get(id) as HTMLInputElement;
+const dialog = document.querySelector("dialog")!;
+const worker = new Worker(new URL("./worker.ts", import.meta.url), {
+  type: "module",
+});
+const previousSession = localWorld().catch(() => undefined);
+let storageEnabled = true;
+setInterval(() => {
+  if (storageEnabled && state?.tick) send("auto");
+}, 15000);
+const send = (type: string, data: object = {}) =>
+  worker.postMessage({ type, ...data });
+const buttons = (selector: string) =>
+  document.querySelectorAll<HTMLButtonElement>(selector);
+createIcons({
+  icons: {
+    Sprout,
+    History,
+    Download,
+    Upload,
+    CircleHelp,
+    Plus,
+    GitFork,
+    Minus,
+    Scan,
+    MousePointer2,
+    Apple,
+    Eraser,
+    Sun,
+    StepForward,
+    RotateCcw,
+  },
+});
+type State = {
+  worlds: Frame[];
+  config: Config;
+  tick: number;
+  fork: number | null;
+  speed: number;
+  archives: number[];
+};
+let state: State,
+  side = 0,
+  selected = 0,
+  family = 0,
+  following = false,
+  tab = "animal",
+  tool = "pick",
+  rate = 1;
+let current: Animal | undefined;
+let lastSeen: Animal | undefined;
+let scrubbing = false;
+const view = { x: 80, y: 50, z: 1 };
+const pointers: (number[] | null)[] = [null, null];
+const world = () => state.worlds[side];
+let timeout = 0;
+function tip(text: string) {
+  get("tip").textContent = text;
+  clearTimeout(timeout);
+  timeout = window.setTimeout(() => (get("tip").textContent = ""), 3600);
+}
+function fit() {
+  Object.assign(view, { x: 80, y: 50, z: 1 });
+  following = false;
+}
+function focus(id: number) {
+  selected = id;
+  tab = "animal";
+  following = false;
+  family = 0;
+  lastSeen = undefined;
+}
+function choose(index: number) {
+  if (side !== index) {
+    side = index;
+    focus(0);
+  }
+}
+function download(data: string, name: string) {
+  const link = document.createElement("a");
+  link.href = URL.createObjectURL(
+    new Blob(["\ufeff", data], { type: "text/plain;charset=utf-8" }),
+  );
+  link.download = name;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(link.href), 5000);
+}
+function modal(html: string) {
+  send("speed", { value: 0 });
+  get("modal").innerHTML = html;
+  dialog.showModal();
+}
+function bars(id: string, genes = false) {
+  const target = canvas(id),
+    width = target.clientWidth,
+    height = target.clientHeight;
+  target.width = width * 2;
+  target.height = height * 2;
+  const ctx = target.getContext("2d")!;
+  ctx.scale(2, 2);
+  const sets = state.worlds.map((w) => {
+    if (genes) {
+      const bins = Array(10).fill(0);
+      w.animals.forEach((a) => bins[Math.min(9, Math.floor(a.sight - 2))]++);
+      return bins;
+    }
+    return [...w.history.map((row) => row.count), w.animals.length];
+  });
+  const peak = Math.max(1, ...sets.flat());
+  ctx.font = "11px system-ui";
+  for (const i of [0, 0.5, 1]) {
+    const y = height - 20 - i * (height - 30);
+    ctx.fillStyle = "#69766b";
+    ctx.fillText(String(Math.round(i * peak)), 0, y + 4);
+    ctx.fillStyle = "#e8ebe2";
+    ctx.fillRect(32, y, width - 35, 1);
+  }
+  const span = Math.max(...sets.map((s) => s.length));
+  sets.forEach((values, j) => {
+    ctx.strokeStyle = ctx.fillStyle = j ? "#da7e40" : "#28765c";
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    values.forEach((n, i) => {
+      const step = (width - 36) / (genes ? 10 : span - 1);
+      const y = height - 20 - (n / peak) * (height - 30);
+      if (genes) {
+        const bar = step / sets.length;
+        ctx.fillRect(32 + i * step + j * bar, y, bar - 2, height - 20 - y);
+        if (!j) {
+          ctx.fillStyle = "#69766b";
+          ctx.fillText(String(i + 2), 32 + i * step, height - 3);
+          ctx.fillStyle = "#28765c";
+        }
+      } else ctx.lineTo(32 + step * i, y);
+    });
+    ctx.stroke();
+  });
+  if (!genes) {
+    ctx.fillStyle = "#69766b";
+    ctx.fillText(
+      "第 " + state.worlds[0].history[0].day + " 天",
+      32,
+      height - 3,
+    );
+    ctx.fillText("目前", width - 28, height - 3);
+  }
+}
+function paint() {
+  if (!state) return;
+  if (current && following) {
+    view.x = current.x;
+    view.y = current.y;
+  }
+  state.worlds.forEach((w, i) =>
+    draw(
+      canvas(i ? "B" : "A"),
+      w,
+      view,
+      i === side ? selected : 0,
+      family,
+      tool,
+      pointers[i],
+    ),
+  );
+}
+function inspector() {
+  const w = world();
+  const a = current ?? lastSeen;
+  const box = get("inspect");
+  buttons("[data-tab]").forEach((btn) =>
+    btn.classList.toggle("on", btn.dataset.tab === tab),
+  );
+  const relatives = w.animals.filter((b) => b.family === a?.family);
+  if (tab === "events") {
+    box.innerHTML =
+      "<h2>近期事件</h2><small>每日首筆出生與死亡 · 環境變動</small>" +
+      w.events.map((e) => "<p>" + e + "</p>").join("");
+    return;
+  }
+  if (!a) {
+    box.innerHTML = "<h2>島上已無生物</h2>可從歷史回到過去，或重開同一個世界。";
+    return;
+  }
+  if (tab === "family") {
+    box.innerHTML =
+      "<h2>家族 #" +
+      a.family +
+      " · " +
+      relatives.length +
+      " 隻存活</h2><p>選取下方成員查看個體。</p>" +
+      relatives
+        .map(
+          (b) =>
+            '<button data-id="' +
+            b.id +
+            '">#' +
+            b.id +
+            "　親代 " +
+            (b.parent || "—") +
+            "　G" +
+            b.generation +
+            "</button>",
+        )
+        .join("");
+    return;
+  }
+  const stat = (name: string, value: string) =>
+    '<div class="row"><span>' + name + "</span><b>" + value + "</b></div>";
+  const portrait =
+    '<div class="portrait"><canvas id="animal" width="170" height="150"></canvas><div><h2>生物 #' +
+    a.id +
+    "</h2><small>第 " +
+    a.generation +
+    " 代　·　" +
+    (!current ? "已死亡" : a.target >= 0 ? "正在覓食" : "探索中") +
+    "</small></div></div>";
+  const html =
+    portrait +
+    stat("能量", Math.round(a.energy) + " / 120") +
+    '<meter min="0" max="120" value="' +
+    a.energy +
+    '"></meter>' +
+    stat("年齡", ((w.tick - a.born) / DAY).toFixed(1) + " 天") +
+    stat(
+      "親代 / 子代",
+      (a.parent ? "#" + a.parent : "創始者") + " / " + a.children + " 隻",
+    ) +
+    "<h3>遺傳性狀</h3>" +
+    stat("最大速度", a.speed.toFixed(2) + " 格 / 日") +
+    stat("感知半徑", a.sight.toFixed(2) + " 格") +
+    stat("繁殖門檻", a.threshold.toFixed(1)) +
+    stat("每日消耗", cost(a).toFixed(2)) +
+    '<div class="pair"><button id="track" class="' +
+    (following ? "on" : "") +
+    '">' +
+    (following ? "停止跟隨" : "跟隨個體") +
+    '</button><button id="lineage" class="' +
+    (family ? "on" : "") +
+    '">' +
+    (family ? "全部家族" : "追蹤家族") +
+    "</button></div>";
+  if (!get("animal") || box.dataset.id !== String(a.id)) {
+    box.innerHTML = html;
+    box.dataset.id = String(a.id);
+  } else {
+    const fragment = document.createElement("div");
+    fragment.innerHTML = html;
+    const slots = box.querySelectorAll("b,small,button");
+    fragment.querySelectorAll("b,small,button").forEach((el, i) => {
+      slots[i].textContent = el.textContent;
+      slots[i].className = el.className;
+    });
+    box.querySelector("meter")!.value = a.energy;
+  }
+  const c = canvas("animal").getContext("2d")!;
+  c.clearRect(0, 0, 170, 150);
+  c.save();
+  c.translate(85, 90);
+  creature(c, a, 43, w.tick * 50);
+  c.restore();
+}
+let lastChart = 0;
+function render() {
+  if (!state) return;
+  if (!state.worlds[side]) side = 0;
+  const w = world();
+  if (!selected && w.animals.length) {
+    const center = w.animals.reduce((a, b) =>
+      Math.hypot(b.x - 80, b.y - 50) < Math.hypot(a.x - 80, a.y - 50) ? b : a,
+    );
+    selected = center.id;
+  }
+  current = w.animals.find((a) => a.id === selected);
+  if (current) lastSeen = current;
+  get("B").parentElement!.hidden = state.worlds.length === 1;
+  get("fork").hidden = state.worlds.length === 2;
+  get("title").textContent = state.worlds.length === 2 ? "雙島對照" : "翡翠島";
+  get("seed").textContent =
+    "SEED " +
+    state.config.seed +
+    "   /   " +
+    (state.config.brain ? "神經控制" : "自然演化");
+  const stats = [
+    ["存活", w.animals.length],
+    ["食物", w.food.length],
+    ["今日出生", w.births],
+    ["今日死亡", w.deaths],
+  ];
+  get("stats").innerHTML = stats
+    .map(
+      ([s, n]) =>
+        "<div><small>" + s + "</small><strong>" + n + "</strong></div>",
+    )
+    .join("");
+  state.worlds.forEach((island, i) => {
+    const label = get(i ? "labelB" : "labelA");
+    label.textContent =
+      (i ? "B" : "A") +
+      " 島 · " +
+      (island.done
+        ? island.animals.length
+          ? "達上限"
+          : "已滅絕"
+        : island.rain < 1
+          ? "乾旱"
+          : "正常降雨") +
+      " · " +
+      island.animals.length +
+      " 隻";
+    label.className = side === i ? "active" : "";
+  });
+  get("rain").querySelector("span")!.textContent = w.rain < 1 ? "降雨" : "乾旱";
+  get("day").textContent = "第 " + (state.tick / DAY).toFixed(1) + " 天";
+  if (!scrubbing) {
+    input("scrub").max = String(state.tick);
+    input("scrub").value = String(state.tick);
+  }
+  const playing = String(Boolean(state.speed));
+  if (get("play").dataset.running !== playing) {
+    get("play").replaceChildren(createElement(state.speed ? Pause : Play));
+    get("play").dataset.running = playing;
+  }
+  buttons("[data-speed]").forEach((b) =>
+    b.classList.toggle("on", Number(b.dataset.speed) === rate),
+  );
+  inspector();
+  paint();
+  if (!state.speed || performance.now() - lastChart > 350) {
+    lastChart = performance.now();
+    bars("chart");
+    bars("genes", true);
+    get("legend").innerHTML =
+      state.worlds.length > 1
+        ? '● A 島　<span style="color:#ac5421;float:none">● B 島</span>'
+        : "● A 島";
+  }
+}
+worker.onmessage = ({ data }) => {
+  if (data.auto) {
+    localWorld(data.auto).catch(() => {
+      storageEnabled = false;
+      tip("無法自動存檔，請下載 JSON 保留進度。");
+    });
+    return;
+  }
+  if (data.error) {
+    tip(data.error);
+    return;
+  }
+  if (data.save) {
+    download(JSON.stringify(data.save), "EvoWorld-" + data.save.tick + ".json");
+    return;
+  }
+  state = data;
+  render();
+};
+worker.onerror = () => tip("模擬載入失敗，請重新整理。");
+function zoom(factor: number) {
+  view.z = clamp(view.z * factor, 1, 7);
+  paint();
+}
+for (const [i, c] of [canvas("A"), canvas("B")].entries()) {
+  function position(e: PointerEvent) {
+    const rect = c.getBoundingClientRect(),
+      u = unit(c, view);
+    return [
+      view.x + (e.clientX - rect.left - rect.width / 2) / u,
+      view.y + (e.clientY - rect.top - rect.height / 2) / u,
+    ];
+  }
+  let start: number[] | null = null;
+  c.onpointerdown = (e) => {
+    choose(i);
+    start = [e.clientX, e.clientY, view.x, view.y];
+    c.setPointerCapture(e.pointerId);
+  };
+  c.onpointermove = (e) => {
+    pointers[i] = position(e);
+    if (
+      start &&
+      tool === "pick" &&
+      Math.hypot(e.clientX - start[0], e.clientY - start[1]) > 4
+    ) {
+      following = false;
+      view.x = clamp(start[2] - (e.clientX - start[0]) / unit(c, view), 0, 160);
+      view.y = clamp(start[3] - (e.clientY - start[1]) / unit(c, view), 0, 100);
+    }
+    paint();
+  };
+  c.onpointerup = (e) => {
+    const from = start;
+    start = null;
+    if (!from) return;
+    const [x, y] = position(e);
+    if (tool !== "pick") {
+      if (x >= 0 && x < 160 && y >= 0 && y < 100)
+        send("edit", { side: i, kind: tool, x, y });
+    } else if (
+      Math.hypot(e.clientX - from[0], e.clientY - from[1]) < 5 &&
+      world().animals.length
+    ) {
+      const distance = (a: Animal) => Math.hypot(x - a.x, y - a.y);
+      focus(
+        world().animals.reduce((a, b) => (distance(a) < distance(b) ? a : b))
+          .id,
+      );
+    }
+    render();
+  };
+  c.onpointerleave = () => {
+    pointers[i] = null;
+    paint();
+  };
+  c.onpointercancel = () => {
+    start = null;
+  };
+  c.onwheel = (e) => {
+    e.preventDefault();
+    zoom(e.deltaY < 0 ? 1.2 : 1 / 1.2);
+  };
+}
+buttons("[data-tool]").forEach(
+  (b) =>
+    (b.onclick = () => {
+      tool = b.dataset.tool!;
+      buttons("[data-tool]").forEach((el) =>
+        el.classList.toggle("on", el === b),
+      );
+      paint();
+    }),
+);
+buttons("[data-tab]").forEach(
+  (b) =>
+    (b.onclick = () => {
+      tab = b.dataset.tab!;
+      inspector();
+    }),
+);
+buttons("[data-speed]").forEach(
+  (b) =>
+    (b.onclick = () => {
+      rate = Number(b.dataset.speed);
+      send("speed", { value: rate });
+    }),
+);
+get("inspect").onclick = (e) => {
+  const el = (e.target as HTMLElement).closest("button");
+  if (!el) return;
+  if (el.dataset.id) focus(Number(el.dataset.id));
+  if (el.id === "track" && current) {
+    following = !following;
+    if (following) view.z = Math.max(view.z, 2.5);
+  }
+  if (el.id === "lineage") family = family ? 0 : (lastSeen?.family ?? 0);
+  render();
+};
+get("in").onclick = () => zoom(1.3);
+get("out").onclick = () => zoom(1 / 1.3);
+get("reset").onclick = () => {
+  fit();
+  paint();
+};
+get("rain").onclick = () =>
+  send("edit", { side, kind: "rain", value: world().rain < 1 ? 1 : 0.5 });
+get("play").onclick = () => send("speed", { value: state.speed ? 0 : rate });
+get("step").onclick = () => send("step");
+get("fork").onclick = () => {
+  send("fork");
+  side = 1;
+  focus(0);
+  fit();
+  tip("已複製世界。B 島食物再生減半，點選島嶼切換觀察。");
+};
+function reset(config: Config) {
+  side = 0;
+  focus(0);
+  fit();
+  rate = 1;
+  send("new", { config });
+  dialog.close();
+}
+get("restart").onclick = () => reset(state.config);
+get("new").onclick = () => {
+  modal(
+    '<h2>建立新世界</h2><form id="setup"><label>世界種子<input required type="number" id="number" min="0" max="2147483647" value="' +
+      Math.floor(Math.random() * 1e6) +
+      '"></label><label>初始生物數<input required type="number" id="count" min="1" max="500" value="120"></label><label>性狀突變率 (%)<input required type="number" id="mutation" min="0" max="100" value="8"></label><label><input id="brain" type="checkbox"> 神經控制器（實驗性）</label><button class="primary">開始演化</button></form>',
+  );
+  get("setup").onsubmit = (e) => {
+    e.preventDefault();
+    reset({
+      ...defaults,
+      seed: input("number").valueAsNumber,
+      count: input("count").valueAsNumber,
+      mutation: input("mutation").valueAsNumber / 100,
+      brain: input("brain").checked,
+    });
+  };
+};
+get("help").onclick = () =>
+  modal(
+    "<h2>觀察你的第一座島</h2><p>點擊生物查看能量，白圈是感知範圍。金色小果實提供 18 能量。拖曳移動，滾輪縮放。</p><p>分岔會從此刻複製 B 島並啟動乾旱。點一座島切換觀察，補食與枯萎工具可改變局部資源。</p><p>時間軸可回到過去，原進度保留在歷史。離開網頁前請下載存檔。</p><p>空白鍵 暫停／播放　. 單步　F 跟隨　← → 選擇生物</p>",
+  );
+get("save").onclick = () => send("save");
+get("load").onclick = () => input("file").click();
+input("file").onchange = async () => {
+  try {
+    const f = input("file").files?.[0];
+    if (!f) return;
+    if (f.size > 2000000) throw Error();
+    const log: Log = JSON.parse(await f.text());
+    send("load", { log });
+    focus(0);
+    fit();
+  } catch {
+    tip("請選擇 2 MB 內的 EvoWorld JSON 存檔");
+  } finally {
+    input("file").value = "";
+  }
+};
+get("csv").onclick = () => {
+  const rows = state.worlds.flatMap((w, i) =>
+    w.history.map((r) =>
+      [
+        i ? "B" : "A",
+        r.day,
+        r.count,
+        r.births,
+        r.deaths,
+        r.food,
+        r.count ? r.sight : "",
+        r.count ? r.speed : "",
+      ].join(","),
+    ),
+  );
+  download(
+    ["島嶼,日,存活,出生,死亡,食物,平均感知,平均速度", ...rows].join("\n"),
+    "islands.csv",
+  );
+};
+get("history").onclick = async () => {
+  const previous = await previousSession;
+  modal(
+    "<h2>歷史分支</h2><p>保留本次開啟期間最近 12 次回溯或重開前的進度。</p>" +
+      (state.archives
+        .map(
+          (tick, i) =>
+            '<button data-archive="' +
+            i +
+            '">分支 ' +
+            (i + 1) +
+            " · 第 " +
+            (tick / DAY).toFixed(1) +
+            " 天</button>",
+        )
+        .join("") || "<p>拖曳時間軸，建立第一個分支。</p>"),
+  );
+  buttons("[data-archive]").forEach(
+    (b) =>
+      (b.onclick = () => {
+        send("branch", { index: Number(b.dataset.archive) });
+        focus(0);
+        fit();
+        dialog.close();
+      }),
+  );
+  if (previous) {
+    const restore = document.createElement("button");
+    restore.className = "primary";
+    restore.textContent =
+      "上次開啟的自動存檔 · 第 " + (previous.tick / DAY).toFixed(1) + " 天";
+    restore.onclick = () => {
+      send("load", { log: previous });
+      focus(0);
+      fit();
+      dialog.close();
+    };
+    get("modal").append(restore);
+  }
+};
+input("scrub").oninput = () => {
+  scrubbing = true;
+  send("speed", { value: 0 });
+  get("day").textContent =
+    "回到 " + (Number(input("scrub").value) / DAY).toFixed(1) + " 天";
+};
+input("scrub").onchange = () => {
+  scrubbing = false;
+  send("seek", { tick: input("scrub").valueAsNumber });
+  focus(0);
+};
+document.onkeydown = (e) => {
+  if (dialog.open || !state || e.target instanceof HTMLInputElement) return;
+  if (e.code === "Space" && !(e.target instanceof HTMLButtonElement)) {
+    e.preventDefault();
+    get("play").click();
+  }
+  if (e.key === ".") get("step").click();
+  if (e.key.toLowerCase() === "f") get("track")?.click();
+  if (e.key === "Escape") buttons("[data-tool]")[0].click();
+  if (["ArrowLeft", "ArrowRight"].includes(e.key) && world().animals.length) {
+    const list = world().animals;
+    focus(
+      list[
+        (list.findIndex((a) => a.id === selected) +
+          (e.key === "ArrowLeft" ? -1 : 1) +
+          list.length) %
+          list.length
+      ].id,
+    );
+    render();
+  }
+};
+document.onvisibilitychange = () => {
+  if (document.hidden) {
+    send("speed", { value: 0 });
+    if (storageEnabled && state?.tick) send("auto");
+  }
+};
+window.onresize = () => {
+  lastChart = -1000;
+  render();
+};
