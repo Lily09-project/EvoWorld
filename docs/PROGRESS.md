@@ -1,6 +1,12 @@
 # EvoWorld 接續紀錄
 
-基準為 [v1.0.1](https://github.com/Lily09-project/EvoWorld/tree/v1.0.1)。目前進度 v1.0.3，完整範圍與相依關係見[工作清單](../PLAN.md)。以 [Actions](https://github.com/Lily09-project/EvoWorld/actions) 的部署結果及正式站 version.txt 核對實際發布版本。
+基準為 [v1.0.1](https://github.com/Lily09-project/EvoWorld/tree/v1.0.1)。目前進度 v1.0.4，完整範圍與相依關係見[工作清單](../PLAN.md)。以 [Actions](https://github.com/Lily09-project/EvoWorld/actions) 的部署結果及正式站 version.txt 核對實際發布版本。
+
+## v1.0.4
+
+13 項 Node 測試、九尺寸 Chrome、三尺寸 Chrome 與 Edge 通過。千日測試與舊版對照見效能文件。下一步為獨立版本的食物鏈和初次使用流程。
+
+以下保留早期版本的工作紀錄。
 
 ## v1.0.2 驗收
 
