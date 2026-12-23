@@ -148,6 +148,9 @@ function download(data: string, name: string) {
   setTimeout(() => URL.revokeObjectURL(link.href), 5000);
 }
 function modal(html: string) {
+  // A different view can replace an open dialog before a probe arrives.
+  probe++;
+  stopBrain();
   send("speed", { value: 0 });
   get("modal").innerHTML = html;
   dialog.showModal();
@@ -451,6 +454,7 @@ get("insights").onclick = () => send("insights");
 let receive: ReturnType<typeof lineage> | undefined;
 dialog.addEventListener("close", () => {
   if (!dialog.open) {
+    stopBrain();
     probe++;
     receive = undefined;
     get("modal").replaceChildren();
@@ -488,9 +492,6 @@ function stopBrain() {
   playingBrain = false;
   clearTimeout(brainTimer);
 }
-dialog.addEventListener("close", () => {
-  if (!dialog.open) stopBrain();
-});
 function inspectBrain(next = false) {
   if (!dialog.open) modal('<p role="status">讀取決策…</p>');
   if (next) send("step");
@@ -520,7 +521,7 @@ worker.onmessage = ({ data }) => {
     return;
   }
   if (data.probe) {
-    if (dialog.open && data.probe === probe) {
+    if (dialog.open && data.probe === probe && data.side === side && data.requestedId === selected) {
       const prior = document.activeElement?.id;
       const node = get("bNode") as HTMLSelectElement | null;
       const previousNode = node?.value;

@@ -113,6 +113,7 @@ self.onmessage = ({ data: m }) => {
         const animal = find(m.id);
         self.postMessage({
           probe: m.probe,
+          requestedId: m.id,
           animal,
           parent: animal?.parent ? find(animal.parent) : undefined,
           log,
