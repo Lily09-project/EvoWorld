@@ -415,6 +415,7 @@ worker.onmessage = ({ data }) => {
     return;
   }
   if (data.error) {
+    get("history").removeAttribute("disabled");
     tip(data.error);
     return;
   }
@@ -425,7 +426,8 @@ worker.onmessage = ({ data }) => {
   if (data.slot) {
     localWorld(data.save, data.slot)
       .then(() => tip("已儲存至此裝置"))
-      .catch(() => tip("無法儲存，請下載 JSON。"));
+      .catch(() => tip("無法儲存，請下載 JSON。"))
+      .finally(() => get("history").removeAttribute("disabled"));
     return;
   }
   if (data.save) {
@@ -465,7 +467,10 @@ worker.onmessage = ({ data }) => {
   lastPanel = received;
   render();
 };
-worker.onerror = () => tip("模擬載入失敗，請重新整理。");
+worker.onerror = () => {
+  get("history").removeAttribute("disabled");
+  tip("模擬載入失敗，請重新整理。");
+};
 function zoom(factor: number) {
   view.z = clamp(view.z * factor, 1, 7);
   paint();
@@ -745,6 +750,9 @@ get("history").onclick = async () => {
   await showSlots(
     get("modal"),
     (slot) => {
+      // Reopening the list before the worker reply can show an empty slot.
+      get("history").setAttribute("disabled", "");
+      tip("正在儲存…");
       send("save", { slot });
       dialog.close();
     },
