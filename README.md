@@ -9,7 +9,7 @@
 **[在瀏覽器直接試玩](https://lily09-project.github.io/EvoWorld/)**　·　[3 分鐘 Demo 路線](#3-分鐘-demo-路線)　·　[30 組乾旱實驗](reports/drought.csv)　·　[測試與發布](https://github.com/Lily09-project/EvoWorld/actions/workflows/pages.yml)
 
 > [!NOTE]
-> v1.0.4 提供三種棲地、家族生死紀錄與雙島實驗。[查看三組配對研究](docs/experiments/1.0.0/report.md)。預設採規則控制器，建立新世界時可試用神經控制器。進度保存在本機。跨裝置請下載 JSON 存檔。
+> v1.1.0 提供三種棲地、家族生死紀錄與雙島實驗。[查看三組配對研究](docs/experiments/1.0.0/report.md)。建立新世界可選經典單物種或食物鏈。草食者取食、獵手追逐，土壤能量再生植物。[食物鏈百日測試](docs/experiments/1.1.0/report.md)。進度保存在本機。跨裝置請下載 JSON 存檔。
 
 | 桌機 · 觀察個體與族群 | 手機 · 地圖及時間控制 |
 | --- | --- |

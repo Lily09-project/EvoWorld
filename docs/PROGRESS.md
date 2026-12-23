@@ -1,6 +1,6 @@
 # EvoWorld 接續紀錄
 
-基準為 [v1.0.1](https://github.com/Lily09-project/EvoWorld/tree/v1.0.1)。目前進度 v1.0.4，完整範圍與相依關係見[工作清單](../PLAN.md)。以 [Actions](https://github.com/Lily09-project/EvoWorld/actions) 的部署結果及正式站 version.txt 核對實際發布版本。
+基準為 [v1.0.1](https://github.com/Lily09-project/EvoWorld/tree/v1.0.1)。目前進度 v1.1.0，完整範圍與相依關係見[工作清單](../PLAN.md)。以 [Actions](https://github.com/Lily09-project/EvoWorld/actions) 的部署結果及正式站 version.txt 核對實際發布版本。
 
 ## v1.0.4
 
@@ -29,3 +29,7 @@
 ### 回歸修正
 
 雲端先後揭露快速重開存檔與雙島狀態更新的時序問題。測試保留原驗收，另加入延遲情境。兩組千日模擬均完成，堆積用量持續上升，詳見[效能紀錄](PERFORMANCE.md)。
+
+## v1.1.0
+
+食物鏈模型、首次導覽、物種造型及出生提示已接入。十組百日實驗五組共存、三組只剩單物種、兩組全滅。舊版世界仍可重播。記憶體的千日基準屬經典引擎。較長期的食物鏈平衡和瀏覽器記憶體仍待驗證。
