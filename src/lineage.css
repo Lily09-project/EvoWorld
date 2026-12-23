@@ -1,0 +1,98 @@
+dialog:has(.kin) {
+  width: min(1040px, 96vw);
+  padding: clamp(12px, 2vw, 28px);
+}
+.kin h2,
+.kin h3 {
+  margin: 0.4em 0 1em;
+}
+.kin-tools,
+.kin-path,
+.kin-node {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.kin-tools {
+  margin: 12px 0;
+}
+.kin-path {
+  padding: 10px 0;
+  max-height: 90px;
+  overflow: auto;
+  border-block: 1px solid var(--stroke);
+}
+.kin-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(300px, 36%);
+  gap: 18px;
+  margin-top: 12px;
+}
+.kin-left {
+  min-width: 0;
+}
+.kin-nodes {
+  position: relative;
+  overflow: auto;
+  max-height: 45vh;
+  padding: 10px;
+  background: var(--soft);
+  border-radius: 16px;
+}
+.kin-node {
+  width: max-content;
+  flex-wrap: nowrap;
+  padding: 4px 0 4px 12px;
+  border-left: 2px solid #69a38b;
+}
+.kin-node span {
+  width: 30px;
+  text-align: center;
+}
+.kin-node button {
+  font-size: inherit;
+}
+.kin-node .gone {
+  border: 1px dashed currentColor;
+}
+.kin-node .leaf[aria-pressed="true"] {
+  background: #195640;
+  color: white;
+  box-shadow: 0 0 0 2px white;
+}
+.kin .simple .kin-node {
+  border: 0;
+  padding-left: 0;
+}
+.kin .simple .leaf {
+  padding: 5px;
+  font-size: 0.9em;
+}
+.kin-card {
+  border: 1px solid var(--stroke);
+  border-radius: 16px;
+  padding: 14px;
+  font-size: 14px;
+}
+.kin th:first-child {
+  text-align: left;
+}
+.kin select {
+  max-width: 100%;
+}
+@media (max-width: 700px) {
+  .kin-body {
+    display: block;
+  }
+  .kin-nodes {
+    max-height: 32vh;
+    padding: 4px;
+  }
+  .kin h2 {
+    font-size: 17px;
+  }
+  .kin .kin-tools button {
+    padding: 7px;
+  }
+}

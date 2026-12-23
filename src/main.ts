@@ -1,4 +1,6 @@
 import { Archive } from "./archive.ts";
+import { lineage } from "./lineage.ts";
+import { openInsights } from "./insights.ts";
 import { frameScheduler } from "./scheduler.ts";
 import { chart, exportCard } from "./charts.ts";
 import { chance, forkRain, summaryHtml } from "./analysis.ts";
@@ -92,6 +94,7 @@ let state: State,
   tab = "animal",
   tool = "pick",
   rate = 1;
+let recent: Map<number, number[]>[] = [];
 let dead: Archive[] = [],
   tour = "",
   waiting = false;
@@ -213,19 +216,22 @@ function inspector() {
     return;
   }
   if (tab === "family") {
-    const tree = all(side)
-      .filter((b) => b.family === a.family)
-      .sort((x, y) => x.id - y.id);
-    const key = [side, a.family, tree.length, relatives.length].join("/");
+    const records = recent[side].get(a.family) ?? [];
+    const key = [side, a.family, records.at(-1), relatives.length].join("/");
     if (box.querySelector(".member") && box.dataset.tree === key) return;
+    const tree = [...relatives];
+    for (const index of records.slice(-Math.max(1, 30 - relatives.length)))
+      tree.push(dead[side].read(index)!);
+    tree.sort((x, y) => x.id - y.id);
     box.dataset.tree = key;
     box.innerHTML =
       "<h2>家族 #" +
       a.family +
       " · " +
       relatives.length +
-      " 隻存活</h2><p>點選成員查看性狀與死因。箭頭左側為親代。</p>" +
+      ' 隻存活</h2><button id="openTree">探索完整家族樹</button><p>近期成員 · 箭頭左側為親代。</p>' +
       tree
+        .slice(0, 30)
         .map(
           (b) =>
             '<button class="member ' +
@@ -320,7 +326,11 @@ function render() {
   if (!selected && !w.animals.length)
     selected = dead[side].read(dead[side].length - 1)?.id ?? 0;
   current = w.animals.find((a) => a.id === selected);
-  lastSeen = current ?? dead[side].find(selected);
+  lastSeen =
+    current ??
+    (lastSeen?.died && lastSeen.id === selected
+      ? lastSeen
+      : dead[side].find(selected));
   get("switch").hidden = state.worlds.length === 1;
   get("switch").textContent = side ? "查看 A 島" : "查看 B 島";
   get("stop").textContent = w.rain === 0 ? "恢復再生" : "停止再生";
@@ -423,7 +433,30 @@ function render() {
         : "● A 島";
   }
 }
+get("insights").onclick = () => send("insights");
+let receive: ReturnType<typeof lineage> | undefined;
+dialog.addEventListener("close", () => {
+  if (!dialog.open) {
+    receive = undefined;
+    get("modal").replaceChildren();
+  }
+});
+get("tree").onclick = () => {
+  if (!selected) return;
+  modal("");
+  receive = lineage(get("modal"), side, selected, state.fork, send, (i, id) => {
+    choose(i);
+    focus(id);
+    following = true;
+    view.z = Math.max(view.z, 2.5);
+    render();
+  });
+};
 worker.onmessage = ({ data }) => {
+  if (data.request) {
+    receive?.(data);
+    return;
+  }
   if (data.auto) {
     localWorld(data.auto).catch(() => {
       storageEnabled = false;
@@ -453,7 +486,14 @@ worker.onmessage = ({ data }) => {
   }
   dead = data.worlds.map((w: { dead: Animal[]; reset: boolean }, i: number) => {
     const list = w.reset ? new Archive() : dead[i];
-    for (const a of w.dead) list.append(a);
+    if (w.reset) recent[i] = new Map();
+    for (const a of w.dead) {
+      if (!recent[i].has(a.family)) recent[i].set(a.family, []);
+      const records = recent[i].get(a.family)!;
+      records.push(list.length);
+      if (records.length > 30) records.shift();
+      list.append(a);
+    }
     return list;
   });
   if (data.worlds[0].reset) {
@@ -487,6 +527,10 @@ worker.onmessage = ({ data }) => {
     tab !== "family" &&
     !tour;
   state = data;
+  if (data.commands) {
+    modal("");
+    openInsights(data, dead, get("modal"));
+  }
   schedule();
   if (skip) {
     current = world().animals.find((a) => a.id === selected);
@@ -630,6 +674,7 @@ get("inspect").onclick = (e) => {
     );
     return;
   }
+  if (el.id === "openTree") return get("tree").click();
   if (el.dataset.id) focus(Number(el.dataset.id));
   if (el.id === "track" && current) {
     following = !following;

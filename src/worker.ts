@@ -1,4 +1,6 @@
 import { copyWorld, historyOf } from "./archive.ts";
+import { indexOfWorld, account } from "./pedigree.ts";
+let token = 0;
 import { forkRain } from "./analysis.ts";
 import { advance, apply, create, DAY } from "./engine.ts";
 import {
@@ -35,16 +37,17 @@ function progress(to: number) {
   }
 }
 
-function emit(force = false) {
+function emit(force = false, analysis = false) {
   const now = performance.now();
   if (force || now - lastSent > 43) {
     self.postMessage({
-      worlds: worlds.map((w, i) => ({
-        ...frame(w),
-        reset: sent[i] === undefined,
-        dead: historyOf(w).since(sent[i] ?? 0),
-      })),
+      worlds: worlds.map((w, i) => {
+        const dead = historyOf(w).since(sent[i] ?? 0);
+        indexOfWorld(w).append(dead);
+        return { ...frame(w), reset: sent[i] === undefined, dead };
+      }),
       config: log.config,
+      ...(analysis ? { commands: log.commands, engine: log.engine } : {}),
       speed,
       tick: log.tick,
       fork: log.fork,
@@ -86,7 +89,47 @@ function command(
 }
 self.onmessage = ({ data: m }) => {
   try {
+    if (m.type !== "auto" && m.type !== "save") token++;
     switch (m.type) {
+      case "cancel":
+        return;
+      case "tree": {
+        speed = 0;
+        emit(true);
+        const w = worlds[m.side];
+        self.postMessage({
+          request: m.request,
+          tree: indexOfWorld(w).query(w, m.id),
+        });
+        return;
+      }
+      case "ledger": {
+        const w = worlds[m.side],
+          key = token,
+          request = m.request;
+        const target =
+          w.animals.find((a) => a.id === m.id) ?? historyOf(w).find(m.id);
+        if (!target) throw Error();
+        account(log, marks, m.side, target, w.tick, (done, total) => {
+          if (key !== token) return false;
+          self.postMessage({
+            request,
+            percent: Math.floor((done * 100) / total),
+          });
+          return true;
+        })
+          .then((balance) => {
+            if (key === token) self.postMessage({ request, balance });
+          })
+          .catch(() => {
+            if (key === token) self.postMessage({ request, incomplete: true });
+          });
+        return;
+      }
+      case "insights":
+        speed = 0;
+        emit(true, true);
+        return;
       case "tour": {
         saveBranch();
         restore(fresh());

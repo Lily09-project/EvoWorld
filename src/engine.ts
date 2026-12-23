@@ -68,7 +68,21 @@ export type Animal = Genes & {
   decision?: number[];
   died?: number;
 };
-export type RecordRow = {
+type PlantFlow = {
+  added: number;
+  eaten: number;
+  removed: number;
+  recycled: number;
+};
+const emptyFlow = (): PlantFlow => ({
+  added: 0,
+  eaten: 0,
+  removed: 0,
+  recycled: 0,
+});
+export type RecordRow = Partial<PlantFlow> & {
+  hunters?: number;
+  energy?: number;
   day: number;
   count: number;
   births: number;
@@ -78,6 +92,7 @@ export type RecordRow = {
   speed: number;
 };
 export type World = {
+  flow: PlantFlow;
   ecology?: Ecology;
   config: Config;
   tick: number;
@@ -170,7 +185,7 @@ export function nearest(w: World, a: Animal) {
 }
 function report(w: World) {
   const count = w.animals.length;
-  const mean = (key: "speed" | "sight") =>
+  const mean = (key: "speed" | "sight" | "energy") =>
     count ? w.animals.reduce((s, a) => s + a[key], 0) / count : 0;
   w.history.push({
     day: w.tick / DAY,
@@ -178,10 +193,14 @@ function report(w: World) {
     births: w.births,
     deaths: w.deaths,
     food: w.food.size,
+    ...w.flow,
+    hunters: w.animals.filter((a) => a.species === "hunter").length,
+    energy: mean("energy"),
     sight: mean("sight"),
     speed: mean("speed"),
   });
   if (w.history.length > 401) w.history.shift();
+  w.flow = emptyFlow();
   w.births = 0;
   w.deaths = 0;
 }
@@ -199,6 +218,7 @@ export function create(config: Config = defaults): World {
   const w: World = {
     config: { ...config },
     tick: 0,
+    flow: emptyFlow(),
     next: 1,
     rain: config.habitat === "sparse" ? 0.5 : 1,
     animals: [],
@@ -283,7 +303,10 @@ export function apply(w: World, action: Action) {
     )
       setFood(w, cell, action.kind === "feed");
   }
-  if (w.ecology) editPlants(w, w.food.size - previousPlants);
+  const delta = w.food.size - previousPlants;
+  if (delta > 0) w.flow.added += delta;
+  else w.flow.removed -= delta;
+  if (w.ecology) editPlants(w, delta);
   event(w, action.kind === "feed" ? "補充食物" : "局部枯萎");
 }
 function child(w: World, a: Animal) {
@@ -373,7 +396,20 @@ function neural(w: World, a: Animal, dx: number, dy: number) {
 }
 export const cost = (a: Animal, coefficient = 0.05) =>
   3 + 0.035 * a.v ** 2 + coefficient * a.sight ** 2;
-export function step(w: World) {
+export function ledger(id: number) {
+  return {
+    id,
+    food: 0,
+    hunt: 0,
+    escape: 0,
+    basal: 0,
+    move: 0,
+    vision: 0,
+    birth: 0,
+    loss: 0,
+  };
+}
+export function step(w: World, trace?: ReturnType<typeof ledger>) {
   if (!w.animals.length || w.animals.length >= LIMIT) return;
   const tick = ++w.tick,
     seed = w.config.seed;
@@ -381,6 +417,7 @@ export function step(w: World) {
     cell = pool[Math.floor(random(seed, tick, 0, 1) * pool.length)];
   const previousPlants = w.food.size;
   if (random(seed, tick, 0, 2) < 0.46 * w.rain) setFood(w, cell, true);
+  w.flow.added += w.food.size - previousPlants;
   if (w.ecology) beginStep(w, w.food.size - previousPlants);
   const claims = new Map<number, { animal: Animal; d: number }>();
   for (const a of w.animals) {
@@ -398,7 +435,10 @@ export function step(w: World) {
       }
     }
   }
+  const observed = trace ? w.animals.find((a) => a.id === trace.id) : undefined;
+  const initial = observed?.energy;
   const hunt = w.ecology ? steer(w) : undefined;
+  if (trace && observed) trace.escape += initial! - observed.energy;
   for (const a of w.animals) {
     const x = a.x + (Math.cos(a.angle) * a.v) / DAY,
       y = a.y + (Math.sin(a.angle) * a.v) / DAY;
@@ -411,6 +451,12 @@ export function step(w: World) {
       a.target = -1;
     }
     const burn = cost(a, w.config.sightCost) / DAY;
+    if (a === observed && trace) {
+      const scale = (w.ecology ? Math.min(1, a.energy / burn) : 1) / DAY;
+      trace.basal += 3 * scale;
+      trace.move += 0.035 * a.v ** 2 * scale;
+      trace.vision += (w.config.sightCost ?? 0.05) * a.sight ** 2 * scale;
+    }
     if (w.ecology) spend(w, a, burn);
     else a.energy -= burn;
     if (a.species === "hunter") continue;
@@ -428,11 +474,20 @@ export function step(w: World) {
       claims.set(i, { animal: a, d });
   }
   for (const [i, { animal }] of claims) {
+    const before = animal.energy;
     if (w.ecology) graze(w, animal);
     else animal.energy = Math.min(120, animal.energy + 18);
+    if (trace && animal === observed) trace.food += animal.energy - before;
+    w.flow.eaten++;
     setFood(w, i, false);
   }
+  const preHunt = observed?.energy;
   if (hunt) capture(w, hunt);
+  if (trace && observed) {
+    const delta = observed.energy - preHunt!;
+    if (delta > 0) trace.hunt += delta;
+    else trace.loss -= delta;
+  }
   const next: Animal[] = [];
   for (const a of w.animals) {
     const age = tick - a.born;
@@ -456,11 +511,17 @@ export function step(w: World) {
       tick - a.lastBirth >= 2 * DAY &&
       a.energy >= a.threshold &&
       (!w.ecology || canBreed(a, age))
-    )
+    ) {
       next.push(child(w, a));
+      if (trace && a === observed) trace.birth += 45;
+    }
   }
   w.animals = next;
-  if (w.ecology) regrow(w, (i) => setFood(w, i, true));
+  if (w.ecology)
+    regrow(w, (i) => {
+      w.flow.recycled++;
+      setFood(w, i, true);
+    });
   if (!next.length)
     event(
       w,

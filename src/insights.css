@@ -1,0 +1,134 @@
+dialog:has(.insights) {
+  width: min(876px, 96vw);
+  padding: clamp(12px, 3vw, 32px);
+  max-height: 92dvh;
+  scrollbar-gutter: stable;
+}
+dialog:has(.insights) .close {
+  position: sticky;
+  top: 0;
+  background: var(--soft);
+  z-index: 1;
+}
+.insights h2 {
+  margin: 0;
+  font-size: 1.55rem;
+  letter-spacing: 0.045em;
+}
+.insights p {
+  margin: 0.6rem 0;
+  line-height: 1.6;
+}
+.insights summary {
+  cursor: pointer;
+  font-weight: 600;
+  padding: 0.5rem 0;
+}
+.insights ol,
+.in-scroll {
+  max-height: 20rem;
+  overflow: auto;
+}
+.insights canvas {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 14px;
+  border: 1px solid var(--stroke);
+  cursor: crosshair;
+  margin: 1rem 0 0.5rem;
+}
+.insights output {
+  display: block;
+  font-weight: 600;
+  text-align: center;
+  line-height: 1.7;
+}
+.insights input {
+  width: 100%;
+  margin: 0;
+  accent-color: #13745d;
+}
+.insights .in-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin: 0.85rem 0;
+}
+.insights .in-controls label {
+  flex: 1 1 120px;
+  font-size: 0.87rem;
+  font-weight: 600;
+  margin: 0;
+}
+#modal .insights select {
+  display: block;
+  width: 100%;
+  margin: 0.3rem 0 0;
+  border-radius: 8px;
+  border: 1px solid var(--stroke);
+  background: var(--soft);
+  color: inherit;
+  padding: 9px;
+  cursor: pointer;
+}
+.insights .in-controls button {
+  border: 1px solid var(--stroke);
+  flex: auto;
+  background: var(--soft);
+}
+.insights h3 {
+  font-size: 1rem;
+  margin: 1.4rem 0 0.4rem;
+}
+.insights table {
+  border-collapse: collapse;
+  font-size: 0.93rem;
+}
+.insights thead {
+  position: sticky;
+  top: 0;
+  background: var(--soft);
+}
+#modal .insights :is(td, th) {
+  padding: 7px;
+}
+.insights :is(th, td):first-child {
+  text-align: left;
+  width: 38%;
+}
+.insights tr:hover {
+  background: var(--soft);
+}
+.in-bar {
+  display: inline-block;
+  height: 0.7rem;
+  background: #269179;
+  border-radius: 2px;
+  margin-right: 6px;
+}
+.insights td:nth-child(3) .in-bar {
+  background: #c05a29;
+}
+@media (max-width: 520px) {
+  .insights .in-controls {
+    gap: 0.35rem;
+  }
+  .insights .in-controls button {
+    padding: 5px;
+    font-size: 0.8rem;
+  }
+  #modal .insights :is(td, th) {
+    padding: 6px 3px;
+  }
+  .insights table {
+    font-size: 0.8rem;
+  }
+  .insights .in-controls label {
+    flex: 1 1 92px;
+    min-width: 0;
+  }
+  #modal .insights select {
+    padding: 6px 2px;
+  }
+}
