@@ -15,3 +15,7 @@
 ## 1.0.4
 
 scheduler.ts 負責動畫啟停。archive.ts 透過 WeakMap 維護各世界的歷史，Worker 僅傳送新增資料，主畫面按需讀取家族。複製世界時共用已滿區塊，未滿區塊另複製。JSON 仍只儲存種子與命令，不依賴內部記憶體格式。
+
+## v1.1.1
+
+Worker 按世界以 WeakMap 增量記錄各家族死亡索引，回溯後改用重建的世界。pedigree.ts 負責祖先路徑與可取消的單島重播，lineage.ts 呈現家族。主畫面各家族僅快取最近 30 筆索引。insightsModel.ts 彙總，insightsChart.ts 和 insights.ts 共用結果。
