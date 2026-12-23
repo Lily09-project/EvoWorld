@@ -1,7 +1,7 @@
 name: Test and publish
 on:
   push:
-    branches: [main, develop/v1.3.1]
+    branches: [main, develop/v1.6.0]
   pull_request:
   workflow_dispatch:
 
@@ -38,6 +38,7 @@ jobs:
             pnpm exec playwright install --with-deps chromium
           fi
       - run: node scripts/smoke.mjs
+      - run: node scripts/studio.mjs
       - run: node scripts/ecology.mjs
       - run: node scripts/insights.mjs
       - run: node scripts/lineage.mjs

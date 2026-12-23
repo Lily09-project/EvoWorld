@@ -1,0 +1,160 @@
+dialog:has(#study) {
+  width: min(1020px, 96vw);
+  max-width: 96vw;
+  padding: clamp(14px, 3vw, 32px);
+}
+#study {
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+#study h2 {
+  font-size: 26px;
+  color: var(--ink);
+  margin: 0;
+}
+#study h3 {
+  font-size: 19px;
+  margin: 0.3em 0;
+}
+#study fieldset,
+#study article {
+  padding: clamp(10px, 2vw, 20px);
+  border: 1px solid var(--stroke);
+  margin: 14px 0;
+  min-width: 0;
+  border-radius: 14px;
+}
+#study article:first-of-type {
+  background: var(--soft);
+}
+#study summary,
+#study legend {
+  font-weight: 700;
+  cursor: pointer;
+  color: var(--ink);
+}
+#study summary {
+  padding: 5px 0;
+}
+#study .stline {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 7px 0;
+}
+#study label {
+  margin: 4px 0;
+  min-width: min(115px, 100%);
+  flex: 1;
+  font-size: 14px;
+  font-weight: 600;
+}
+#study :is(input, select, textarea) {
+  display: block;
+  margin-top: 6px;
+  padding: 9px;
+  width: 100%;
+  border-radius: 8px;
+  border: 1px solid #94ac9c;
+  color: inherit;
+  background: transparent;
+  font: inherit;
+  min-width: 0;
+}
+#study button {
+  padding: 8px 12px;
+  border: 1px solid var(--stroke);
+  font-size: 14px;
+  min-height: 40px;
+  cursor: pointer;
+  border-radius: 9px;
+}
+#study button:not(.primary) {
+  background: var(--soft);
+  color: var(--ink);
+}
+#study button:hover {
+  border-color: var(--ink);
+}
+#study button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+#study #shelp button {
+  border-color: #86a893;
+}
+#study [hidden] {
+  display: none;
+}
+#study .stgrid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+  gap: 18px;
+}
+#study .stgrid > div {
+  min-width: 0;
+}
+#study canvas {
+  width: 100%;
+  height: auto;
+  display: block;
+  border-radius: 10px;
+  margin: 10px 0;
+}
+#sworld canvas {
+  cursor: crosshair;
+}
+#study progress {
+  width: 100%;
+  accent-color: #378568;
+  height: 12px;
+}
+#study p {
+  font-size: 14px;
+  margin: 8px 0;
+}
+#study .stscroll {
+  overflow: auto;
+  max-height: 320px;
+}
+#study table {
+  white-space: nowrap;
+  border-spacing: 0;
+}
+#study td,
+#study th {
+  padding: 6px 8px;
+}
+#study td button {
+  margin-left: auto;
+  min-height: 30px;
+  padding: 3px 7px;
+}
+#study .stbar {
+  position: relative;
+  margin-left: auto;
+  height: 12px;
+  width: min(25vw, 240px);
+  background: var(--soft);
+  border-radius: 3px;
+}
+#study .stbar i {
+  position: absolute;
+  background: #439d80;
+  height: 100%;
+}
+#study #sreplay {
+  scroll-margin-top: 10px;
+}
+@media (max-width: 720px) {
+  #study .stgrid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  #study .stline label {
+    min-width: min(138px, 100%);
+  }
+  #study button {
+    padding: 6px 9px;
+  }
+}

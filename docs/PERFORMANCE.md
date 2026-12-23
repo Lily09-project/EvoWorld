@@ -1,5 +1,9 @@
 # EvoWorld 效能與測試範圍
 
+## v1.6.0
+
+Chrome 159 首輪開關決策面板 50 次。頁面 GC 後堆積增幅 0.72%，事件監聽器 125 → 125，重開 P95 12.7 ms。Node 神經單步 120 隻 P95 0.69 ms，500 隻 2.89 ms。瀏覽器堆積不含 Worker。測試見 scripts/brain-stress.mjs。
+
 ## v1.0.2
 
 本機建置主程式 30.42 kB，gzip 13.92 kB，Worker 9.58 kB。v1.0.1 Linux Chrome 在 120 與 500 隻的既有紀錄約 59.88 FPS。Windows 無頭瀏覽器的更新頻率較低，不能跨環境推算加速幅度。請從 [CI](https://github.com/Lily09-project/EvoWorld/actions) 比對相同平台的測量。

@@ -121,6 +121,7 @@ export type RecordRow = Partial<PlantFlow> & {
   speed: number;
 };
 export type World = {
+  studioCover?: Uint8Array;
   flow: PlantFlow;
   env?: Environment;
   ecology?: Ecology;
@@ -178,7 +179,7 @@ const cells = Array.from({ length: W * H }, (_, i) => i).filter((i) =>
 );
 const patch = (x: number, y: number) =>
   Math.floor(x / 10) + Math.floor(y / 10) * 16;
-function setFood(w: World, i: number, on: boolean) {
+export function setFood(w: World, i: number, on: boolean) {
   const bucket = w.patches[patch(i % W, Math.floor(i / W))];
   if (on) {
     w.food.add(i);
@@ -567,7 +568,7 @@ export function step(w: World, trace?: ReturnType<typeof ledger>) {
   if (!w.animals.length || w.animals.length >= LIMIT) return;
   const tick = ++w.tick,
     seed = w.config.seed;
-  const t = w.env ? terrain(seed) : undefined;
+  const t = w.env ? (w.studioCover ?? terrain(seed)) : undefined;
   if (w.env) disaster(w, (x, y) => fire(w, x, y));
   const pool = supply(w.config),
     cell = pool[Math.floor(random(seed, tick, 0, 1) * pool.length)];

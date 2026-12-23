@@ -1,5 +1,15 @@
 # EvoWorld｜人工生命演化模擬器
 
+## v1.6.0 合併交付與後續清單
+
+本次依確認範圍合併發行。v1.3.1 僅有候選分支，v1.4 與 v1.5 的階段成果併入 v1.6.0。
+
+[批次研究室](docs/EXPERIMENTS.md) · [編輯世界與適應性](docs/ADAPTATION.md) · [實驗助理](docs/ASSISTANT.md)
+
+**後續待驗及待開發**　原生 Safari、Android 和 iPhone 實機、NVDA、VoiceOver 及公開站內建語言模型另驗。補 F1～F8 完整人工紀錄、神經面板與季節場景各自的 60 Hz 幀率、跨種子長期效能、跨模型編輯及連續筆刷。研究室的物種模板目前套用個體性狀，群體行為與 GPU 評估仍在 v2.0.0。
+
+下方版本清單為歷史紀錄，優先查閱本節與 [驗收文件](docs/ACCEPTANCE.md)。
+
 ## v1.3.1 待辦
 
 真機直橫切換與存檔、NVDA 與 VoiceOver、F1～F8 完整人工追蹤、60 Hz 下神經面板的獨立幀率與反覆開合記憶體測試。 Safari 結果與限制見[驗收紀錄](docs/ACCEPTANCE.md)。

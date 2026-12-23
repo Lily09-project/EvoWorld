@@ -1,5 +1,11 @@
 # EvoWorld 接續紀錄
 
+## v1.6.0
+
+本次依確認範圍合併發行。v1.3.1 僅有候選分支，v1.4 與 v1.5 的階段成果併入 v1.6.0。 從主畫面開啟「批次研究室」，讓相同種子經歷不同降雨量。可編輯起始環境、取消續跑、檢視世代與事件、核對成對差異並匯出結果。
+
+原生 Safari、Android 和 iPhone 實機、NVDA、VoiceOver 及公開站內建語言模型另驗。補 F1～F8 完整人工紀錄、神經面板與季節場景各自的 60 Hz 幀率、跨種子長期效能、跨模型編輯及連續筆刷。研究室的物種模板目前套用個體性狀，群體行為與 GPU 評估仍在 v2.0.0。
+
 基準為 [v1.0.1](https://github.com/Lily09-project/EvoWorld/tree/v1.0.1)。目前進度 v1.1.0，完整範圍與相依關係見[工作清單](../PLAN.md)。以 [Actions](https://github.com/Lily09-project/EvoWorld/actions) 的部署結果及正式站 version.txt 核對實際發布版本。
 
 ## v1.0.4

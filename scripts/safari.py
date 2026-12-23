@@ -43,6 +43,11 @@ with http.server.ThreadingHTTPServer(("127.0.0.1", 0), handler) as server:
             wait.until(lambda b: "沿用" in find(".bstat").text)
             click("#bTree")
             find(".kin-card")
+            browser.switch_to.active_element.send_keys(Keys.ESCAPE)
+            click("#studio")
+            click("#srun")
+            wait.until(lambda b: "批次結束" in find("#sstatus").text)
+            print("Batch study passed")
             print("Seasonal replay, neural inspection and family navigation passed")
     finally:
         server.shutdown()

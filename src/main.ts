@@ -450,6 +450,17 @@ function render() {
         : "● A 島";
   }
 }
+get("studio").onclick = async () => {
+ modal('<p id="studioLoading" role="status">載入研究室…</p>')
+ try{
+ const {studio}=await import('./studio.ts')
+ if(!dialog.open||!get('studioLoading'))return
+ const dispose=studio(get("modal"),download)
+ dialog.addEventListener("close",dispose,{once:true})
+ }catch{
+ if(get('studioLoading')) get('studioLoading').textContent='研究室載入失敗，請關閉後重試。'
+ }
+}
 get("insights").onclick = () => send("insights");
 let receive: ReturnType<typeof lineage> | undefined;
 dialog.addEventListener("close", () => {

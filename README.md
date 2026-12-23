@@ -8,6 +8,10 @@
 
 **[在瀏覽器直接試玩](https://lily09-project.github.io/EvoWorld/)**　·　[3 分鐘 Demo 路線](#3-分鐘-demo-路線)　·　[30 組乾旱實驗](reports/drought.csv)　·　[測試與發布](https://github.com/Lily09-project/EvoWorld/actions/workflows/pages.yml)
 
+> **v1.6.0**　從主畫面開啟「批次研究室」，讓相同種子經歷不同降雨量。可編輯起始環境、取消續跑、檢視世代與事件、核對成對差異並匯出結果。
+>
+> [批次研究室](docs/EXPERIMENTS.md) · [編輯世界與適應性](docs/ADAPTATION.md) · [實驗助理](docs/ASSISTANT.md)
+
 > **v1.3.0**　[開啟正式站](https://lily09-project.github.io/EvoWorld/) · 觀察 #121 如何轉向與加速，再從家族樹比較親代 #6 的網路參數。 [使用與限制](docs/BRAIN.md)
 
 > **v1.2.0**　新世界可選季節生態。執行「季節實驗」，觀察陸橋開放後，哪些生物能在對岸定居。[實驗方法與結果](docs/ENVIRONMENT.md) · [實際畫面](docs/screenshots/season-world.png)
