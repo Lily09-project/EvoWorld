@@ -49,3 +49,7 @@ flowchart LR
 ## v1.1.1
 
 [統計口徑與能量帳](INSIGHTS.md) 說明每日率、繁殖分母、死亡分類與家族比較。
+
+## v1.2.0
+
+[四季與遷徙](ENVIRONMENT.md) 列出每步順序、棲地成本、定居及繁殖口徑。以 node scripts/seasonal.ts 重建[百日配對原始結果](../reports/seasonal.csv)。

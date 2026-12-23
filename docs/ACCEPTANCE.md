@@ -102,3 +102,9 @@ Windows 預設無頭 Chrome 再測空白頁 30.45 與 31.66 Hz，兩個尺寸的
 ## v1.1.1
 
 Node 29 項、九尺寸、Chrome 及 Edge 的家族與統計操作通過。匯出 JSON 回溯到零再載入，CSV 與原檔相同。見[操作與實驗](INSIGHTS.md)。未實測 Firefox、Safari、讀屏及實體手機。桌機 FPS 低於 50，詳見[效能](PERFORMANCE.md)。
+
+## v1.2.0
+
+35 項 Node 測試，九種視窗及 Chrome、Edge 季節實驗。執行 node scripts/environment.mjs，亦可附上正式站網址。建立季節世界，注入乾旱、野火，驗證只切換走廊的分岔。百日實驗以 0 和 166 次定居為基準，檢查名單、家族、路徑及能量帳，回溯並讀檔後比對 CSV。另重跑 smoke、ecology、lineage、insights、layout。
+
+[環境地圖](screenshots/season-world.png) · [遷徙面板](screenshots/season-1440.png) · [手機](screenshots/season-375.png)。未測實體手機、讀屏、Safari 及 Firefox。

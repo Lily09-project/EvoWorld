@@ -8,10 +8,12 @@
 
 **[在瀏覽器直接試玩](https://lily09-project.github.io/EvoWorld/)**　·　[3 分鐘 Demo 路線](#3-分鐘-demo-路線)　·　[30 組乾旱實驗](reports/drought.csv)　·　[測試與發布](https://github.com/Lily09-project/EvoWorld/actions/workflows/pages.yml)
 
+> **v1.2.0**　新世界可選季節生態。執行「季節實驗」，觀察陸橋開放後，哪些生物能在對岸定居。[實驗方法與結果](docs/ENVIRONMENT.md) · [實際畫面](docs/screenshots/season-world.png)
+
 > **v1.1.1**　新增互動家族樹、能量明細與雙島統計。 [看操作與實圖](docs/INSIGHTS.md) · [看三輪對照](docs/PERFORMANCE.md)
 
 > [!NOTE]
-> v1.1.1 提供三種棲地、家族生死紀錄與雙島實驗。[查看三組配對研究](docs/experiments/1.0.0/report.md)。建立新世界可選經典單物種或食物鏈。草食者取食、獵手追逐，土壤能量再生植物。[食物鏈百日測試](docs/experiments/1.1.0/report.md)。進度保存在本機。跨裝置請下載 JSON 存檔。
+> v1.1.1 提供三種棲地、家族生死紀錄與雙島實驗。[查看三組配對研究](docs/experiments/1.0.0/report.md)。建立新世界可選經典單物種、食物鏈或季節生態。草食者取食、獵手追逐，土壤能量再生植物。[食物鏈百日測試](docs/experiments/1.1.0/report.md)。進度保存在本機。跨裝置請下載 JSON 存檔。
 
 | 桌機 · 觀察個體與族群 | 手機 · 地圖及時間控制 |
 | --- | --- |

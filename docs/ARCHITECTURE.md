@@ -19,3 +19,7 @@ scheduler.ts 負責動畫啟停。archive.ts 透過 WeakMap 維護各世界的�
 ## v1.1.1
 
 Worker 按世界以 WeakMap 增量記錄各家族死亡索引，回溯後改用重建的世界。pedigree.ts 負責祖先路徑與可取消的單島重播，lineage.ts 呈現家族。主畫面各家族僅快取最近 30 筆索引。insightsModel.ts 彙總，insightsChart.ts 和 insights.ts 共用結果。
+
+## v1.2.0
+
+terrain.ts 產生地表並快取兩岸最短路徑，climate.ts 控制氣候與災害，migration.ts 記錄定居並回算指定時點。Worker 傳送即時摘要，開啟報告才傳完整事件。季節模型使用固定精度降低不同執行環境的差異，詳見[模型參數](ENVIRONMENT.md)。

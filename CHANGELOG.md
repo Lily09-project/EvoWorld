@@ -1,5 +1,9 @@
 # EvoWorld 更新紀錄
 
+## 1.2.0
+
+新世界可選季節生態。執行「季節實驗」，觀察陸橋開放後，哪些生物能在對岸定居。[實驗方法與結果](docs/ENVIRONMENT.md) · [實際畫面](docs/screenshots/season-world.png)
+
 ## 1.1.1
 
 新增互動家族樹、能量明細與雙島統計。 [看操作與實圖](docs/INSIGHTS.md) · [看三輪對照](docs/PERFORMANCE.md)
