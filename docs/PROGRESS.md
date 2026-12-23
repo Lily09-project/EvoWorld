@@ -1,14 +1,20 @@
 # EvoWorld 接續紀錄
 
-基準為 [v1.0.1](https://github.com/Lily09-project/EvoWorld/tree/v1.0.1)。本輪目標 v1.0.2，完整範圍與相依關係見[工作清單](../PLAN.md)。以 [Actions](https://github.com/Lily09-project/EvoWorld/actions) 的部署結果及正式站 version.txt 核對實際發布版本。
+基準為 [v1.0.1](https://github.com/Lily09-project/EvoWorld/tree/v1.0.1)。目前進度 v1.0.3，完整範圍與相依關係見[工作清單](../PLAN.md)。以 [Actions](https://github.com/Lily09-project/EvoWorld/actions) 的部署結果及正式站 version.txt 核對實際發布版本。
 
-## 本輪驗收
+## v1.0.2 驗收
 
 將統計計算和圖表拆出主入口。已乾旱或停止再生時，分岔會恢復對照島降雨。保留舊操作紀錄格式，增加三槽存檔、干預提示、共同日期軸與等比例匯出。11 項 Node 測試通過。
 
 本機通過 pnpm build、node scripts/layout.mjs 九種寬度及 node scripts/smoke.mjs 三種視窗。Chrome 模擬視窗仍須補真機與 Safari 測試。見[驗收案例](ACCEPTANCE.md)及[手機畫面](screenshots/mobile.png)。
 
-## v1.0.3 優先順序
+## v1.0.3 已實作
+
+可獨立收合播放列、實驗室與觀察板。全螢幕受限時改用專注模式，按 Esc 返回。 深淺色切換與重載、九種尺寸測試通過。見[截圖](screenshots/dark.png)和 [v1.0.2 部署紀錄](https://github.com/Lily09-project/EvoWorld/actions/runs/51218707823)。
+
+## 尚待處理
+
+首頁選擇、角色動態與地形光影尚未完成。
 
 1. 分離主入口的互動、繪圖排程和 Worker 通訊，核對同種子重播及暫停後步數。
 2. 比較 120 與 500 隻的幀時間、訊息量和長時間記憶體。
