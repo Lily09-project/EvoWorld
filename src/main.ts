@@ -447,6 +447,17 @@ worker.onmessage = ({ data }) => {
     get("inspect").replaceChildren();
     if (!waiting) tour = "";
     waiting = false;
+  } else if (data.worlds[1]?.reset) {
+    // A queued single-island frame can arrive after clicking Fork.
+    choose(1);
+    fit();
+    tip(
+      "食物再生機率 · A 島 " +
+        chance(data.worlds[0].rain) +
+        "，B 島 " +
+        chance(data.worlds[1].rain) +
+        "。",
+    );
   }
   received = performance.now();
   const skip =
@@ -621,22 +632,11 @@ get("rain").onclick = () =>
 get("play").onclick = () => send("speed", { value: state.speed ? 0 : rate });
 get("step").onclick = () => send("step");
 get("fork").onclick = () => {
-  const rain = state.worlds[0].rain;
   if (state.worlds[0].done) {
     tip("此島模擬已結束，請先回溯。");
     return;
   }
   send("fork");
-  side = 1;
-  focus(0);
-  fit();
-  tip(
-    "食物再生機率 · A 島 " +
-      chance(rain) +
-      "，B 島 " +
-      chance(forkRain(rain)) +
-      "。",
-  );
 };
 function reset(config: Config) {
   side = 0;

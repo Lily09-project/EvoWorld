@@ -34,7 +34,7 @@ try {
     });
     page.on("pageerror", (e) => {
       errors.push(String(e));
-      console.log(e.message);
+      console.log(e.stack);
     });
     page.setDefaultTimeout(12000);
     await page.goto(url, { waitUntil: "domcontentloaded" });
@@ -63,6 +63,17 @@ try {
     assert.equal(await page.locator("html.dark").count(), 1);
     await page.locator("#theme").click();
     assert.equal(await page.locator("html.dark").count(), 0);
+    if (name === "desktop") {
+      await page.evaluate(() => {
+        const post = Worker.prototype.postMessage;
+        Worker.prototype.postMessage = function (message, ...args) {
+          if (message.type === "fork") {
+            Worker.prototype.postMessage = post;
+            setTimeout(() => post.call(this, message, ...args), 250);
+          } else post.call(this, message, ...args);
+        };
+      });
+    }
     await page.locator("#fork").click();
     await page.locator("canvas#B").waitFor();
     await page.locator('[data-speed="16"]').click();

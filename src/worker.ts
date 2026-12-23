@@ -113,7 +113,11 @@ self.onmessage = ({ data: m }) => {
         progress(Math.min(2000000, log.tick + 1));
         break;
       case "fork":
-        if (!worlds[1] && log.commands.length < 10000) {
+        if (log.commands.length >= 10000) {
+          self.postMessage({ error: "操作已達上限，請另存紀錄並建立新世界。" });
+          return;
+        }
+        if (!worlds[1]) {
           log.fork = log.tick;
           worlds.push(structuredClone(worlds[0]));
           command(1, "rain", 0, 0, forkRain(worlds[0].rain));
