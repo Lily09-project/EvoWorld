@@ -1,3 +1,4 @@
+import { copyWorld } from "./archive.ts";
 import { advance, apply, create, defaults, DAY, LIMIT } from "./engine.ts";
 import type { Action, Config, World } from "./engine.ts";
 export type Log = {
@@ -66,10 +67,7 @@ export function checkpoint(
   return {
     tick,
     offset,
-    worlds: worlds.map((w) => ({
-      ...structuredClone({ ...w, dead: [] }),
-      dead: w.dead.slice(),
-    })),
+    worlds: worlds.map(copyWorld),
   };
 }
 export function replay(log: Log, point?: Snapshot) {
@@ -82,7 +80,7 @@ export function replay(log: Log, point?: Snapshot) {
   for (const command of log.commands.slice(point?.offset ?? 0)) {
     run(command.tick);
     if (command.side === 1 && !worlds[1])
-      worlds.push(structuredClone(worlds[0]));
+      worlds.push(copyWorld(worlds[0]));
     apply(worlds[command.side], command);
   }
   run(log.tick);

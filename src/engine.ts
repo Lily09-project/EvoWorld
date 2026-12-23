@@ -1,3 +1,4 @@
+import { attach, historyOf } from "./archive.ts";
 export const W = 160,
   H = 100,
   DAY = 200,
@@ -102,7 +103,12 @@ export function coast(x: number, y: number) {
   );
 }
 export function land(x: number, y: number) {
-  return x >= 1 && x < W - 1 && y >= 1 && y < H - 1 && coast(x, y) > 0;
+  if (!(x >= 1 && x < W - 1 && y >= 1 && y < H - 1)) return false;
+  // The three coastal perturbations sum to at most 0.2 in absolute value.
+  const radius = ((x - 80) / 74) ** 2 + ((y - 50) / 44) ** 2;
+  if (radius < 0.799999) return true;
+  if (radius > 1.200001) return false;
+  return coast(x, y) > 0;
 }
 const cells = Array.from({ length: W * H }, (_, i) => i).filter((i) =>
   land((i % W) + 0.5, Math.floor(i / W) + 0.5),
@@ -225,7 +231,7 @@ export function create(config: Config = defaults): World {
     });
   }
   report(w);
-  return w;
+  return attach(w);
 }
 function event(w: World, label: string) {
   w.events.unshift("第 " + (w.tick / DAY).toFixed(1) + " 天 · " + label);
@@ -402,7 +408,7 @@ export function step(w: World) {
     if (a.energy <= 0 || age >= 60 * DAY) {
       w.deaths++;
       a.died = tick;
-      w.dead.push(a);
+      historyOf(w).append(a);
       if (w.deaths === 1 || w.animals.length < 6)
         event(w, "#" + a.id + (a.energy <= 0 ? " 耗盡能量" : " 壽終"));
       continue;

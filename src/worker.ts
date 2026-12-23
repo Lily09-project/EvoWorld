@@ -1,3 +1,4 @@
+import { copyWorld, historyOf } from "./archive.ts";
 import { forkRain } from "./analysis.ts";
 import { advance, apply, create, DAY } from "./engine.ts";
 import {
@@ -41,7 +42,7 @@ function emit(force = false) {
       worlds: worlds.map((w, i) => ({
         ...frame(w),
         reset: sent[i] === undefined,
-        dead: w.dead.slice(sent[i] ?? 0),
+        dead: historyOf(w).since(sent[i] ?? 0),
       })),
       config: log.config,
       speed,
@@ -50,7 +51,7 @@ function emit(force = false) {
       edits: log.commands.length - Number(log.fork !== null),
       archives: archives.map((a) => a.tick),
     });
-    sent = worlds.map((w) => w.dead.length);
+    sent = worlds.map((w) => historyOf(w).length);
     lastSent = now;
   }
 }
@@ -119,7 +120,7 @@ self.onmessage = ({ data: m }) => {
         }
         if (!worlds[1]) {
           log.fork = log.tick;
-          worlds.push(structuredClone(worlds[0]));
+          worlds.push(copyWorld(worlds[0]));
           command(1, "rain", 0, 0, forkRain(worlds[0].rain));
         }
         break;

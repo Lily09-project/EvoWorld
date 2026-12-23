@@ -1,3 +1,5 @@
+import { Archive } from "./archive.ts";
+import { frameScheduler } from "./scheduler.ts";
 import { chart, exportCard } from "./charts.ts";
 import { chance, forkRain, summaryHtml } from "./analysis.ts";
 import "./style.css";
@@ -90,10 +92,10 @@ let state: State,
   tab = "animal",
   tool = "pick",
   rate = 1;
-let dead: Animal[][] = [],
+let dead: Archive[] = [],
   tour = "",
   waiting = false;
-const all = (i: number) => [...dead[i], ...state.worlds[i].animals];
+const all = (i: number) => [...dead[i].since(), ...state.worlds[i].animals];
 const cause = (a: Animal) =>
   !a.died ? "存活" : a.energy <= 0 ? "能量耗盡" : "壽終";
 let current: Animal | undefined;
@@ -153,19 +155,11 @@ get("png").onclick = () => {
 };
 const reduced = window.matchMedia("(prefers-reduced-motion: reduce)");
 let received = 0,
-  pendingFrame = 0,
   lastPanel = 0;
-function schedule() {
-  if (!pendingFrame && state?.speed && !reduced.matches && !document.hidden)
-    pendingFrame = requestAnimationFrame(animate);
-}
-function animate() {
-  pendingFrame = 0;
-  if (state?.speed && !reduced.matches && !document.hidden) {
-    paint();
-    schedule();
-  }
-}
+const schedule = frameScheduler(
+  () => !!state?.speed && !reduced.matches && !document.hidden,
+  paint,
+);
 reduced.addEventListener("change", schedule);
 document.addEventListener("visibilitychange", schedule);
 function paint() {
@@ -317,9 +311,10 @@ function render() {
     );
     selected = center.id;
   }
-  if (!selected && !w.animals.length) selected = dead[side].at(-1)?.id ?? 0;
+  if (!selected && !w.animals.length)
+    selected = dead[side].read(dead[side].length - 1)?.id ?? 0;
   current = w.animals.find((a) => a.id === selected);
-  lastSeen = current ?? dead[side].find((a) => a.id === selected);
+  lastSeen = current ?? dead[side].find(selected);
   get("switch").hidden = state.worlds.length === 1;
   get("switch").textContent = side ? "查看 A 島" : "查看 B 島";
   get("stop").textContent = w.rain === 0 ? "恢復再生" : "停止再生";
@@ -435,8 +430,8 @@ worker.onmessage = ({ data }) => {
     return;
   }
   dead = data.worlds.map((w: { dead: Animal[]; reset: boolean }, i: number) => {
-    const list = w.reset ? [] : dead[i];
-    for (const a of w.dead) list.push(a);
+    const list = w.reset ? new Archive() : dead[i];
+    for (const a of w.dead) list.append(a);
     return list;
   });
   if (data.worlds[0].reset) {
@@ -935,7 +930,7 @@ get("data").onclick = () =>
             "<h3>" +
             (i ? "B" : "A") +
             " 島</h3>" +
-            summaryHtml(w, dead[i]) +
+            summaryHtml(w, dead[i].since()) +
             "<p>" +
             Array.from(
               { length: 10 },

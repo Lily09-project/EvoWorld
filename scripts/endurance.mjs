@@ -2,7 +2,9 @@ import { create, step, defaults, DAY, LIMIT } from "../src/engine.ts";
 import assert from "node:assert/strict";
 
 if (!global.gc) throw Error("Run node --expose-gc scripts/endurance.mjs");
-for (const count of [120, 500]) {
+for (const count of [120, 500].filter(
+  (n) => !process.argv[2] || n === Number(process.argv[2]),
+)) {
   const world = create({ ...defaults, count });
   const durations = new Float64Array(DAY * 1000);
   const heap = [];
@@ -11,6 +13,7 @@ for (const count of [120, 500]) {
     heap.push([
       world.tick / DAY,
       Math.round(process.memoryUsage().heapUsed / 1024),
+      Math.round(process.memoryUsage().arrayBuffers / 1024),
     ]);
   }
   sample();
