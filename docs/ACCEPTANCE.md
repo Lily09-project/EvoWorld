@@ -108,3 +108,7 @@ Node 29 項、九尺寸、Chrome 及 Edge 的家族與統計操作通過。匯�
 35 項 Node 測試，九種視窗及 Chrome、Edge 季節實驗。執行 node scripts/environment.mjs，亦可附上正式站網址。建立季節世界，注入乾旱、野火，驗證只切換走廊的分岔。百日實驗以 0 和 166 次定居為基準，檢查名單、家族、路徑及能量帳，回溯並讀檔後比對 CSV。另重跑 smoke、ecology、lineage、insights、layout。
 
 [環境地圖](screenshots/season-world.png) · [遷徙面板](screenshots/season-1440.png) · [手機](screenshots/season-375.png)。未測實體手機、讀屏、Safari 及 Firefox。
+
+## v1.3.0 候選版
+
+Chrome、Edge 與 Playwright Firefox 檢查九寬度、60 條連線、16 個節點、68 筆輸出、自動單步、JSON 重載及親代回查。另以 Mozilla Firefox 162.0.2 驗證上版正式站與本機百日 0／166。 [細節與驗收範圍](BRAIN.md)

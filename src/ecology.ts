@@ -135,6 +135,7 @@ export function steer(w: World) {
       danger.set(prey, hunt);
   }
   for (const [a, { hunter }] of danger) {
+    if (w.config.brain) a.fleeing = true;
     a.angle = Math.atan2(a.y - hunter.y, a.x - hunter.x);
     a.v = a.speed * 1.1;
     a.target = -1;

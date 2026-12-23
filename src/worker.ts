@@ -95,6 +95,32 @@ self.onmessage = ({ data: m }) => {
     switch (m.type) {
       case "cancel":
         return;
+      case "neuroDemo": {
+        saveBranch();
+        restore(fresh({ ...defaults, brain: true }));
+        speed = 0;
+        progress(601);
+        emit(true);
+        self.postMessage({ demoBrain: true });
+        return;
+      }
+      case "probe": {
+        speed = 0;
+        emit(true);
+        const w = worlds[m.side];
+        const find = (id: number) =>
+          w.animals.find((a) => a.id === id) ?? historyOf(w).find(id);
+        const animal = find(m.id);
+        self.postMessage({
+          probe: m.probe,
+          animal,
+          parent: animal?.parent ? find(animal.parent) : undefined,
+          log,
+          side: m.side,
+          tick: w.tick,
+        });
+        return;
+      }
       case "tree": {
         speed = 0;
         emit(true);
@@ -248,7 +274,19 @@ self.onmessage = ({ data: m }) => {
       case "load":
         validate(m.log);
         saveBranch();
-        restore(m.log);
+        const { selection, ...plain } = m.log;
+        restore(plain);
+        if (
+          m.log.selection &&
+          [0, 1].includes(m.log.selection.side) &&
+          worlds[m.log.selection.side] &&
+          Number.isSafeInteger(m.log.selection.id)
+        ) {
+          speed = 0;
+          emit(true);
+          self.postMessage({ positionBrain: m.log.selection });
+          return;
+        }
         break;
     }
     previous = performance.now();

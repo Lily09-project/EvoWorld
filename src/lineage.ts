@@ -38,6 +38,7 @@ export function lineage(
   fork: number | null,
   send: (type: string, data?: object) => void,
   follow: (side: number, id: number) => void,
+  probe?: (side: number, id: number) => void,
 ) {
   const original = { side, id };
   let species = "",
@@ -129,7 +130,7 @@ export function lineage(
  <div class="kin-card"><h3>#${id} · ${label(a)} · ${status(a)}</h3>
  第 ${a.generation} 代 · ${a.children} 隻子代<p>出生 ${a.born} 步 → ${a.died ? "死亡" : "現在"} ${a.died ?? tick} 步<br>位置 (${a.x.toFixed(1)}, ${a.y.toFixed(1)}) · 移速 ${a.v.toFixed(2)}<br>能量 ${fmt(a.energy)}</p>
  <table><thead><tr><th>性狀</th><th>遺傳值</th><th>與親代差</th></tr></thead><tbody>${traitRows}</tbody></table>
- <div class="kin-tools">${!a.died ? btn("follow", "島上跟隨") : ""}${btn("energy", "能量收支")}</div><div id="statement" role="status"></div></div></div>`;
+ <div class="kin-tools">${!a.died ? btn("follow", "島上跟隨") : ""}${btn("energy", "能量收支")}${probe ? btn("probe", "感知與決策") : ""}</div><div id="statement" role="status"></div></div></div>`;
     const active = root.querySelector<HTMLElement>(
       '.leaf[aria-pressed="true"]',
     );
@@ -193,6 +194,11 @@ export function lineage(
       return select(
         ancestralPath(tree.members, id).findLast((m) => m.born <= fork!)!.id,
       );
+    }
+    if (k === "probe") {
+      send("cancel");
+      probe?.(side, id);
+      return;
     }
     if (k === "follow") {
       dialog.close();

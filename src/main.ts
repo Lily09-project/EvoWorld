@@ -1,3 +1,4 @@
+import { showBrain } from "./brain.ts";
 import { openEnvironment, updateWeather } from "./seasons.ts";
 import { Archive } from "./archive.ts";
 import { lineage } from "./lineage.ts";
@@ -450,6 +451,7 @@ get("insights").onclick = () => send("insights");
 let receive: ReturnType<typeof lineage> | undefined;
 dialog.addEventListener("close", () => {
   if (!dialog.open) {
+    probe++;
     receive = undefined;
     get("modal").replaceChildren();
   }
@@ -457,15 +459,122 @@ dialog.addEventListener("close", () => {
 get("tree").onclick = () => {
   if (!selected) return;
   modal("");
-  receive = lineage(get("modal"), side, selected, state.fork, send, (i, id) => {
-    choose(i);
-    focus(id);
-    following = true;
-    view.z = Math.max(view.z, 2.5);
-    render();
-  });
+  receive = lineage(
+    get("modal"),
+    side,
+    selected,
+    state.fork,
+    send,
+    (i, id) => {
+      choose(i);
+      focus(id);
+      following = true;
+      view.z = Math.max(view.z, 2.5);
+      render();
+    },
+    (island, id) => {
+      receive = undefined;
+      choose(island);
+      focus(id);
+      render();
+      inspectBrain();
+    },
+  );
+};
+let probe = 0,
+  playingBrain = false,
+  brainTimer = 0;
+function stopBrain() {
+  playingBrain = false;
+  clearTimeout(brainTimer);
+}
+dialog.addEventListener("close", () => {
+  if (!dialog.open) stopBrain();
+});
+function inspectBrain(next = false) {
+  if (!dialog.open) modal('<p role="status">讀取決策…</p>');
+  if (next) send("step");
+  send("probe", { id: selected, side, probe: ++probe });
+}
+get("neuroDemo").onclick = () => {
+  modal(
+    '<h2>親子如何做決策？</h2><p>從第 601 步查看 #121 和親代 #6。原世界保留在歷史。</p><button class="primary" id="bStart">開始神經實驗</button>',
+  );
+  get("bStart").onclick = () => {
+    dialog.close();
+    send("neuroDemo");
+  };
 };
 worker.onmessage = ({ data }) => {
+  if (data.positionBrain) {
+    choose(data.positionBrain.side);
+    focus(data.positionBrain.id);
+    render();
+    inspectBrain();
+    return;
+  }
+  if (data.demoBrain) {
+    focus(121);
+    render();
+    inspectBrain();
+    return;
+  }
+  if (data.probe) {
+    if (dialog.open && data.probe === probe) {
+      const prior = document.activeElement?.id;
+      const node = get("bNode") as HTMLSelectElement | null;
+      const previousNode = node?.value;
+      const scroll = dialog.scrollTop;
+      showBrain(
+        get("modal"),
+        data,
+        download,
+        () => {
+          stopBrain();
+          inspectBrain(true);
+        },
+        () => {
+          stopBrain();
+          get("tree").click();
+        },
+      );
+      if (previousNode && get("bNode")) {
+        const select = get("bNode") as HTMLSelectElement;
+        select.value = previousNode;
+        select.dispatchEvent(new Event("change"));
+        dialog.scrollTop = scroll;
+      }
+      if (data.animal?.died || world().done || !get("bAuto")) stopBrain();
+      const auto = get("bAuto") as HTMLButtonElement | null;
+      if (auto) {
+        auto.disabled = !!data.animal?.died || world().done;
+        auto.textContent = playingBrain ? "暫停單步" : "自動單步";
+        auto.onclick = () => {
+          if (playingBrain) {
+            stopBrain();
+            auto.textContent = "自動單步";
+          } else {
+            playingBrain = true;
+            inspectBrain(true);
+          }
+        };
+        if (playingBrain)
+          brainTimer = window.setTimeout(() => {
+            if (dialog.open && get("bAuto") && playingBrain) inspectBrain(true);
+          }, 200);
+      }
+      if (
+        prior === "bNode" ||
+        prior === "bNext" ||
+        prior === "bAuto" ||
+        !playingBrain
+      )
+        get(prior === "bNext" || prior === "bAuto" ? prior : "bNode")?.focus({
+          preventScroll: true,
+        });
+    }
+    return;
+  }
   if (data.request) {
     receive?.(data);
     return;
@@ -687,44 +796,7 @@ buttons("[data-speed]").forEach(
 get("inspect").onclick = (e) => {
   const el = (e.target as HTMLElement).closest("button");
   if (!el) return;
-  if (el.id === "decision" && lastSeen) {
-    const a = lastSeen;
-    modal(
-      "<h2>生物 #" +
-        a.id +
-        " 的決策</h2>" +
-        (state.config.brain
-          ? (a.decision
-              ?.map(
-                (v, i) =>
-                  "<p>" +
-                  [
-                    "能量",
-                    "年齡",
-                    "前後",
-                    "左右",
-                    "看見食物",
-                    "食物密度",
-                    "同類密度",
-                    "邊界距離",
-                    "轉向輸出",
-                    "速度比例",
-                  ][i] +
-                  "　" +
-                  v.toFixed(3) +
-                  "</p>",
-              )
-              .join("") ?? "等待第一次決策")
-          : "<p>" +
-            (a.target < 0 ? "沿路搜尋" : "前往食物格 " + a.target) +
-            " · 速度 " +
-            a.v.toFixed(2) +
-            " 格／日</p><p>探索轉向機率 " +
-            (a.turn * 100).toFixed(1) +
-            "%</p>"),
-    );
-    return;
-  }
+  if (el.id === "decision" && lastSeen) return inspectBrain();
   if (el.id === "openTree") return get("tree").click();
   if (el.dataset.id) focus(Number(el.dataset.id));
   if (el.id === "track" && current) {

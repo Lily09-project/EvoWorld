@@ -86,6 +86,10 @@ export type Animal = Genes & {
   children: number;
   weights: number[];
   decision?: number[];
+  inferred?: number;
+  motion?: number;
+  blocked?: boolean;
+  fleeing?: boolean;
   died?: number;
 };
 type PlantFlow = {
@@ -414,6 +418,14 @@ function child(w: World, a: Animal) {
     ...a,
     id: w.next++,
     decision: undefined,
+    ...(w.config.brain
+      ? {
+          inferred: undefined,
+          motion: undefined,
+          blocked: false,
+          fleeing: false,
+        }
+      : {}),
     parent: a.id,
     generation: a.generation + 1,
     born: w.tick,
@@ -475,14 +487,35 @@ function neural(w: World, a: Animal, dx: number, dy: number) {
   const radius2 = a.sight ** 2;
   let neighbors = 0,
     food = 0;
+  // The density signals saturate at six. Skip distant food buckets and
+  // stop counting at saturation without changing input values or RNG order.
   for (const b of w.animals)
-    if (a !== b && (a.x - b.x) ** 2 + (a.y - b.y) ** 2 <= radius2) neighbors++;
-  for (const i of w.food)
     if (
-      ((i % W) + 0.5 - a.x) ** 2 + (Math.floor(i / W) + 0.5 - a.y) ** 2 <=
-      radius2
+      a !== b &&
+      (a.x - b.x) ** 2 + (a.y - b.y) ** 2 <= radius2 &&
+      ++neighbors === 6
     )
-      food++;
+      break;
+  scan: for (
+    let by = Math.max(0, Math.floor((a.y - a.sight) / 10));
+    by <= Math.min(9, Math.floor((a.y + a.sight) / 10));
+    by++
+  ) {
+    for (
+      let bx = Math.max(0, Math.floor((a.x - a.sight) / 10));
+      bx <= Math.min(15, Math.floor((a.x + a.sight) / 10));
+      bx++
+    ) {
+      for (const i of w.patches[bx + 16 * by]) {
+        if (
+          ((i % W) + 0.5 - a.x) ** 2 + (Math.floor(i / W) + 0.5 - a.y) ** 2 <=
+            radius2 &&
+          ++food === 6
+        )
+          break scan;
+      }
+    }
+  }
   let edge = 0;
   while (edge < a.sight && land(a.x + cos * edge, a.y + sin * edge)) edge++;
   const inputs = [
@@ -495,17 +528,25 @@ function neural(w: World, a: Animal, dx: number, dy: number) {
     Math.min(1, neighbors / 6),
     Math.min(1, edge / a.sight),
   ];
-  let cursor = 0;
-  const layer = (values: number[], size: number) =>
-    Array.from({ length: size }, () => {
-      let sum = a.weights[cursor++];
-      for (const x of values) sum += a.weights[cursor++] * x;
-      return Math.tanh(sum);
-    });
-  const [turn, speed] = layer(layer(inputs, 6), 2);
+  const {
+    outputs: [turn, speed],
+  } = network(inputs, a.weights);
+  a.inferred = w.tick;
   a.decision = [...inputs, turn, (speed + 1) / 2];
   a.angle += turn * 0.55;
   a.v = (a.speed * (speed + 1)) / 2;
+}
+export function network(inputs: number[], weights: number[]) {
+  if (inputs.length !== 8 || weights.length !== 68) throw Error("網路維度錯誤");
+  let cursor = 0;
+  const layer = (values: number[], size: number) =>
+    Array.from({ length: size }, () => {
+      let sum = weights[cursor++];
+      for (const x of values) sum += weights[cursor++] * x;
+      return Math.tanh(sum);
+    });
+  const hidden = layer(inputs, 6);
+  return { hidden, outputs: layer(hidden, 2) };
 }
 export const cost = (a: Animal, coefficient = 0.05) =>
   3 + 0.035 * a.v ** 2 + coefficient * a.sight ** 2;
@@ -541,6 +582,7 @@ export function step(w: World, trace?: ReturnType<typeof ledger>) {
   const claims = new Map<number, { animal: Animal; d: number }>();
   for (const a of w.animals) {
     if (a.species === "hunter") continue;
+    if (w.config.brain) a.fleeing = false;
     if (tick % 5 === 1 || (a.target >= 0 && !w.food.has(a.target))) {
       a.target = nearest(w, a);
       const dx = a.target < 0 ? 0 : (a.target % W) + 0.5 - a.x,
@@ -570,7 +612,12 @@ export function step(w: World, trace?: ReturnType<typeof ledger>) {
       x = position(x);
       y = position(y);
     }
-    if (t ? clearPath(w, a, x, y) : land(x, y)) {
+    const pass = t ? clearPath(w, a, x, y) : land(x, y);
+    if (w.config.brain && a.species !== "hunter") {
+      a.motion = pass ? Math.hypot(x - a.x, y - a.y) : 0;
+      a.blocked = !pass;
+    }
+    if (pass) {
       a.x = x;
       a.y = y;
     } else {

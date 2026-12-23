@@ -1,0 +1,12 @@
+{"path":"v1.2.0","trial":1,"count":120,"tick":200000,"alive":209,"heapKiB":16451,"p95":0.6022000000011758,"hash":"aa014feac69512ca3a17806dfd77dc056ee3c96a710966a6e9910ece958547b1"}
+{"path":"v1.3.0-rc","trial":1,"count":120,"tick":200000,"alive":209,"heapKiB":16610,"p95":0.4852000000000771,"hash":"aa014feac69512ca3a17806dfd77dc056ee3c96a710966a6e9910ece958547b1"}
+{"path":"v1.2.0","trial":1,"count":500,"tick":200000,"alive":227,"heapKiB":19017,"p95":0.6066000000009808,"hash":"8e949778ac2a2ba659b75c600bb2923bf709a2b83a24107d3cdec8d9c00e330a"}
+{"path":"v1.3.0-rc","trial":1,"count":500,"tick":200000,"alive":227,"heapKiB":19203,"p95":0.502400000000307,"hash":"8e949778ac2a2ba659b75c600bb2923bf709a2b83a24107d3cdec8d9c00e330a"}
+{"path":"v1.2.0","trial":2,"count":120,"tick":200000,"alive":209,"heapKiB":16450,"p95":0.6142999999992753,"hash":"aa014feac69512ca3a17806dfd77dc056ee3c96a710966a6e9910ece958547b1"}
+{"path":"v1.3.0-rc","trial":2,"count":120,"tick":200000,"alive":209,"heapKiB":16610,"p95":0.4874999999992724,"hash":"aa014feac69512ca3a17806dfd77dc056ee3c96a710966a6e9910ece958547b1"}
+{"path":"v1.2.0","trial":2,"count":500,"tick":200000,"alive":227,"heapKiB":19017,"p95":0.6255000000001019,"hash":"8e949778ac2a2ba659b75c600bb2923bf709a2b83a24107d3cdec8d9c00e330a"}
+{"path":"v1.3.0-rc","trial":2,"count":500,"tick":200000,"alive":227,"heapKiB":19202,"p95":0.5014000000001033,"hash":"8e949778ac2a2ba659b75c600bb2923bf709a2b83a24107d3cdec8d9c00e330a"}
+{"path":"v1.2.0","trial":3,"count":120,"tick":200000,"alive":209,"heapKiB":16449,"p95":0.6102000000000771,"hash":"aa014feac69512ca3a17806dfd77dc056ee3c96a710966a6e9910ece958547b1"}
+{"path":"v1.3.0-rc","trial":3,"count":120,"tick":200000,"alive":209,"heapKiB":16609,"p95":0.501299999999901,"hash":"aa014feac69512ca3a17806dfd77dc056ee3c96a710966a6e9910ece958547b1"}
+{"path":"v1.2.0","trial":3,"count":500,"tick":200000,"alive":227,"heapKiB":19017,"p95":0.6102999999984604,"hash":"8e949778ac2a2ba659b75c600bb2923bf709a2b83a24107d3cdec8d9c00e330a"}
+{"path":"v1.3.0-rc","trial":3,"count":500,"tick":200000,"alive":227,"heapKiB":19203,"p95":0.5079999999998108,"hash":"8e949778ac2a2ba659b75c600bb2923bf709a2b83a24107d3cdec8d9c00e330a"}

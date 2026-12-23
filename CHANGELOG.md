@@ -1,5 +1,9 @@
 # EvoWorld 更新紀錄
 
+## 1.3.0 候選版
+
+加入神經決策圖、家族回查、親子同輸入比較與單步重播，並優化食物密度查詢。 [候選版紀錄](docs/BRAIN.md)
+
 ## 1.2.0
 
 新世界可選季節生態。執行「季節實驗」，觀察陸橋開放後，哪些生物能在對岸定居。[實驗方法與結果](docs/ENVIRONMENT.md) · [實際畫面](docs/screenshots/season-world.png)

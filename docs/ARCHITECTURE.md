@@ -23,3 +23,7 @@ Worker 按世界以 WeakMap 增量記錄各家族死亡索引，回溯後改用�
 ## v1.2.0
 
 terrain.ts 產生地表並快取兩岸最短路徑，climate.ts 控制氣候與災害，migration.ts 記錄定居並回算指定時點。Worker 傳送即時摘要，開啟報告才傳完整事件。季節模型使用固定精度降低不同執行環境的差異，詳見[模型參數](ENVIRONMENT.md)。
+
+## v1.3.0 候選版
+
+引擎保留最近推論步與實際移動。Worker 接收帶序號的 probe，按需取個體及親代。brain.ts 共用 network 運算，關閉時停止單步。 [細節與驗收範圍](BRAIN.md)
