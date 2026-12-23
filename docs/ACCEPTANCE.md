@@ -1,5 +1,11 @@
 # EvoWorld — 驗收規格
 
+## 1.0.2 本機驗收
+
+2026-12-23 Windows、Node 24，pnpm test 共 11 項通過，pnpm build 通過。新增的[對照案例](../tests/analysis.test.ts)涵蓋三種初始降雨係數、歷史指令重播、匯出比例及無分母統計。
+
+[操作腳本](../scripts/smoke.mjs) 以 Chrome 在 1440×900、768×1024、375×844 三種尺寸通過。涵蓋稀少資源分岔、暫停單步遞增、切換七日趨勢、統計檢視、導覽額外干預、匯出與存檔位置 1 重整後恢復至第 4,000 步雙島。位置 2、3、取消覆寫與實體手機尚未個別驗證。
+
 ## 1.0.1 繪圖對照
 
 [GitHub Actions 獨立複驗](https://github.com/Lily09-project/EvoWorld/actions/runs/51046740234) 使用 Ubuntu 預設 Chrome，沒有停用 GPU 旗標。空白頁約 60.66 Hz，桌機 500 隻和手機尺寸 120 隻各測得中位 59.88 FPS。主畫布回呼 P95 為 1.3 和 0.7 ms，單步 P95 為 0.486 和 0.115 ms。兩項均達 U2 的尺寸模擬目標。
