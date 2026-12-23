@@ -254,6 +254,7 @@ function miniature(c: Pen, a: Animal, size: number, time: number) {
   const r = (size * 26) / 12;
   c.drawImage(sheet, x, y, cell, cell, a.x - r, a.y - r, 2 * r, 2 * r);
 }
+import { paintHabitat } from "./habitat.ts";
 export function draw(
   canvas: HTMLCanvasElement,
   world: Frame,
@@ -263,6 +264,8 @@ export function draw(
   tool: string,
   pointer: number[] | null,
   time = world.tick * 50,
+  seed = 0,
+  mode = "terrain",
 ) {
   const width = canvas.clientWidth,
     height = canvas.clientHeight;
@@ -284,8 +287,9 @@ export function draw(
   c.scale(scale, scale);
   c.translate(-v.x, -v.y);
   base ??= landscape();
-  c.drawImage(base, 0, 0, W, H);
-  if (world.rain < 1) {
+  if (world.env) paintHabitat(c, world, seed, mode);
+  else c.drawImage(base, 0, 0, W, H);
+  if ((world.env?.rain ?? world.rain) < 1) {
     c.fillStyle = "#ffae4140";
     c.fillRect(0, 0, W, H);
   }

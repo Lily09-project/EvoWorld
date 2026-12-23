@@ -15,8 +15,16 @@ export function validate(input: Log) {
   if (
     input.version !== 1 ||
     ![undefined, true, false].includes(input.config.ecology) ||
+    ![
+      input.config.seasonal,
+      input.config.corridor,
+      input.config.disasters,
+      input.config.migrate,
+    ].every((v) => v === undefined || typeof v === "boolean") ||
+    (input.config.seasonal && (!input.config.ecology || input.config.brain)) ||
     (input.config.ecology
-      ? input.engine !== "1.1.0" || input.config.count < 2
+      ? input.engine !== (input.config.seasonal ? "1.2.0" : "1.1.0") ||
+        input.config.count < 2
       : input.engine !== undefined && input.engine !== "1.0.0") ||
     ![undefined, "grass", "sparse", "oasis"].includes(input.config.habitat) ||
     ![undefined, true, false].includes(input.config.clone) ||
@@ -39,7 +47,13 @@ export function validate(input: Log) {
     if (
       !int(c.tick, last, input.tick) ||
       !int(c.side, 0, 1) ||
-      !["feed", "clear", "rain"].includes(c.kind) ||
+      !(
+        input.config.seasonal
+          ? ["feed", "clear", "rain", "corridor", "fire", "drought"]
+          : ["feed", "clear", "rain"]
+      ).includes(c.kind) ||
+      (["corridor", "drought", "fire"].includes(c.kind) && c.value === 0.5) ||
+      (c.kind === "fire" && c.value !== 1) ||
       ![0, 0.5, 1].includes(c.value) ||
       c.y > 100 ||
       ![c.x, c.y].every((n) => Number.isFinite(n) && n >= 0 && n <= 160) ||
@@ -54,7 +68,7 @@ export function validate(input: Log) {
 export function fresh(config = defaults): Log {
   return {
     version: 1,
-    engine: config.ecology ? "1.1.0" : "1.0.0",
+    engine: config.seasonal ? "1.2.0" : config.ecology ? "1.1.0" : "1.0.0",
     config,
     tick: 0,
     fork: null,
@@ -91,8 +105,19 @@ export function replay(log: Log, point?: Snapshot) {
 export function finished(w: World) {
   return w.animals.length === 0 || w.animals.length >= LIMIT;
 }
-export function frame(w: World) {
+export function frame(w: World, detail = false) {
+  const e = w.env;
   return {
+    env: e
+      ? {
+          ...e,
+          total: e.total,
+          last: e.migrations.findLast((m) => m.reason !== "撤離"),
+          migrations: detail ? e.migrations : [],
+          fires: detail ? e.fires : [],
+          droughts: detail ? e.droughts : [],
+        }
+      : undefined,
     ecology: w.ecology,
     tick: w.tick,
     rain: w.rain,

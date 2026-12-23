@@ -1,3 +1,4 @@
+import { terrain, growth, clearPath } from "./terrain.ts";
 import { DAY, W, H, land, random } from "./engine.ts";
 import type { Animal, World } from "./engine.ts";
 
@@ -106,6 +107,7 @@ export function steer(w: World) {
           for (const b of animals) {
             const r = distance(hunter, b);
             if (r < d || (r === d && (!prey || b.id < prey.id))) {
+              if (w.env && !clearPath(w, hunter, b.x, b.y)) continue;
               prey = b;
               d = r;
             }
@@ -149,7 +151,8 @@ export function capture(w: World, hunts: Chase[]) {
     const { hunter, prey } = hunt;
     if (hunter.energy <= 0 || prey.energy <= 0 || prey.captured) continue;
     const d = distance(hunter, prey);
-    if (d > 0.52 ** 2) continue;
+    if (d > 0.52 ** 2 || (w.env && !clearPath(w, hunter, prey.x, prey.y)))
+      continue;
     const prior = winners.get(prey);
     if (!prior || d < prior.d || (d === prior.d && hunter.id < prior.hunter.id))
       winners.set(prey, { hunter, prey, d });
@@ -173,6 +176,7 @@ export function regrow(w: World, add: (cell: number) => void) {
   if (e.soil < PLANT || w.rain <= 0) return;
   const i = Math.floor(random(w.config.seed, w.tick, 0, 303) * W * H);
   if (w.food.has(i) || !land((i % W) + 0.5, Math.floor(i / W) + 0.5)) return;
+  if (w.env && !growth[terrain(w.config.seed)[i]]) return;
   add(i);
   e.soil -= PLANT;
   e.recycled++;

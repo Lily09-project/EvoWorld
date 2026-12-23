@@ -1,3 +1,4 @@
+import { openEnvironment, updateWeather } from "./seasons.ts";
 import { Archive } from "./archive.ts";
 import { lineage } from "./lineage.ts";
 import { openInsights } from "./insights.ts";
@@ -192,6 +193,8 @@ function paint() {
             (state.speed && !w.done
               ? Math.min(50, performance.now() - received) * state.speed
               : 0),
+      state.config.seed,
+      input("fieldMode").value,
     ),
   );
 }
@@ -280,7 +283,10 @@ function inspector() {
     stat("最大速度", a.speed.toFixed(2) + " 格 / 日") +
     stat("感知半徑", a.sight.toFixed(2) + " 格") +
     stat("繁殖門檻", a.threshold.toFixed(1)) +
-    stat("每日消耗", cost(a, state.config.sightCost).toFixed(2)) +
+    stat(
+      w.env ? "基準每日消耗" : "每日消耗",
+      cost(a, state.config.sightCost).toFixed(2),
+    ) +
     stat("出生 / 家族", (a.born / DAY).toFixed(2) + " 天 · #" + a.family) +
     '<button id="decision">查看感知與決策</button>' +
     '<div class="pair"><button id="track" class="' +
@@ -331,6 +337,9 @@ function render() {
     (lastSeen?.died && lastSeen.id === selected
       ? lastSeen
       : dead[side].find(selected));
+  get("seasonBar").hidden = !w.env;
+  if (w.env)
+    updateWeather(w, side, state.worlds.length === 2, input("fieldMode").value);
   get("switch").hidden = state.worlds.length === 1;
   get("switch").textContent = side ? "查看 A 島" : "查看 B 島";
   get("stop").textContent = w.rain === 0 ? "恢復再生" : "停止再生";
@@ -392,11 +401,15 @@ function render() {
         ? island.animals.length
           ? "達上限"
           : "已滅絕"
-        : island.rain === 0
-          ? "停止再生"
-          : island.rain < 1
-            ? "乾旱"
-            : "正常降雨") +
+        : island.env
+          ? (island.env.corridor ? "陸橋開放" : "陸橋關閉") +
+            " · 定居 " +
+            island.env.total
+          : island.rain === 0
+            ? "停止再生"
+            : island.rain < 1
+              ? "乾旱"
+              : "正常降雨") +
       " · " +
       island.animals.length +
       " 隻";
@@ -509,11 +522,14 @@ worker.onmessage = ({ data }) => {
     choose(1);
     fit();
     tip(
-      "食物再生機率 · A 島 " +
-        chance(data.worlds[0].rain) +
-        "，B 島 " +
-        chance(data.worlds[1].rain) +
-        "。",
+      data.config.seasonal &&
+        data.worlds[0].env.corridor !== data.worlds[1].env.corridor
+        ? "只改陸橋通行，兩島維持相同降雨設定。"
+        : "食物再生機率 · A 島 " +
+            chance(data.worlds[0].rain) +
+            "，B 島 " +
+            chance(data.worlds[1].rain) +
+            "。",
     );
   }
   received = performance.now();
@@ -527,6 +543,41 @@ worker.onmessage = ({ data }) => {
     tab !== "family" &&
     !tour;
   state = data;
+  if (data.environment) {
+    modal("");
+    openEnvironment(
+      get("modal"),
+      data.environment,
+      state.worlds,
+      dead,
+      (i, id) => {
+        choose(i);
+        focus(id);
+        render();
+        const saved = get("modal").firstElementChild!;
+        const scroll = dialog.scrollTop;
+        dialog.close();
+        dialog.addEventListener(
+          "close",
+          () => {
+            get("tree").click();
+            dialog.addEventListener(
+              "close",
+              () => {
+                if (!following && state.config.seasonal) {
+                  modal("");
+                  get("modal").replaceChildren(saved);
+                  dialog.scrollTop = scroll;
+                }
+              },
+              { once: true },
+            );
+          },
+          { once: true },
+        );
+      },
+    );
+  }
   if (data.commands) {
     modal("");
     openInsights(data, dead, get("modal"));
@@ -709,14 +760,55 @@ function reset(config: Config) {
   dialog.close();
 }
 get("restart").onclick = () => reset(state.config);
+get("envReport").onclick = () => send("environment");
+get("fieldMode").onchange = () => {
+  render();
+  paint();
+};
+get("bridge").onclick = () =>
+  send("edit", {
+    side,
+    kind: "corridor",
+    value: Number(!world().env?.corridor),
+  });
+get("splitBridge").onclick = () => send("fork", { corridor: true });
+get("dry").onclick = () =>
+  send("edit", {
+    side,
+    kind: "drought",
+    value: Number((world().env?.droughtUntil ?? 0) <= world().tick),
+  });
+get("burn").onclick = () => {
+  const a = current ?? world().animals[0];
+  if (a) send("edit", { side, kind: "fire", value: 1, x: a.x, y: a.y });
+  tip("野火中心 · #" + a?.id + "，影響半徑 12 格");
+};
+get("expedition").onclick = () => {
+  modal(
+    '<h2>陸橋能幫助族群度過乾旱嗎？</h2><p>第 20 天只開放 B 島陸橋。兩島從第 30 天起同時乾旱 10 天，觀察至第 100 天或提前終止。</p><p>種子 2048 · 120 隻 · 關閉隨機災害。原世界可從歷史返回。</p><button class="primary" id="runExperiment">開始百日實驗</button>',
+  );
+  get("runExperiment").onclick = () => {
+    dialog.close();
+    send("expedition");
+    tip("正在計算雙島實驗…");
+  };
+};
 get("new").onclick = () => {
   modal(
     '<h2>建立新世界</h2><form id="setup"><label>棲地 <select id="habitat"><option value="grass">草原</option><option value="oasis">零散綠洲</option><option value="sparse">稀少資源</option></select></label><label><input type="checkbox" id="clone"> 相同基因型起步</label><label>世界種子<input required type="number" id="number" min="0" max="2147483647" value="' +
       Math.floor(Math.random() * 1e6) +
-      '"></label><label>初始生物數<input required type="number" id="count" min="1" max="500" value="120"></label><label>性狀突變率 (%)<input required type="number" id="mutation" min="0" max="100" value="8"></label><label>模擬模型 <select id="model"><option value="classic">經典單物種</option><option value="ecology">食物鏈 · 草食者與獵手</option></select></label><label><input id="brain" type="checkbox"> 神經控制器（實驗性）</label><button class="primary">開始演化</button></form>',
+      '"></label><label>初始生物數<input required type="number" id="count" min="1" max="500" value="120"></label><label>性狀突變率 (%)<input required type="number" id="mutation" min="0" max="100" value="8"></label><label>模擬模型 <select id="model"><option value="classic">經典單物種</option><option value="ecology">食物鏈 · 草食者與獵手</option><option value="seasonal">季節生態 · 四季與遷徙</option></select></label><div id="seasonOptions" hidden><p>每季 25 天。地形由種子決定，取代棲地預設。</p><label><input id="connected" type="checkbox"> 開放陸橋</label><label><input id="moving" type="checkbox" checked> 主動遷徙</label><label><input id="hazards" type="checkbox" checked> 隨機災害</label></div><label><input id="brain" type="checkbox"> 神經控制器（實驗性）</label><button class="primary">開始演化</button></form>',
   );
   input("model").onchange = () => {
-    input("count").min = input("model").value === "ecology" ? "2" : "1";
+    const seasonal = input("model").value === "seasonal";
+    get("seasonOptions").hidden = !seasonal;
+    input("brain").disabled = seasonal;
+    input("habitat").disabled = seasonal;
+    if (seasonal) {
+      input("brain").checked = false;
+      input("habitat").value = "grass";
+    }
+    input("count").min = input("model").value !== "classic" ? "2" : "1";
   };
   get("setup").onsubmit = (e) => {
     e.preventDefault();
@@ -728,7 +820,17 @@ get("new").onclick = () => {
       habitat: input("habitat").value as Config["habitat"],
       clone: input("clone").checked,
       brain: input("brain").checked,
-      ...(input("model").value === "ecology" ? { ecology: true } : {}),
+      ...(input("model").value === "seasonal"
+        ? {
+            ecology: true,
+            seasonal: true,
+            corridor: input("connected").checked,
+            migrate: input("moving").checked,
+            disasters: input("hazards").checked,
+          }
+        : input("model").value === "ecology"
+          ? { ecology: true }
+          : {}),
     });
   };
 };

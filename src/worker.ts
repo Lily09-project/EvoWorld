@@ -2,7 +2,14 @@ import { copyWorld, historyOf } from "./archive.ts";
 import { indexOfWorld, account } from "./pedigree.ts";
 let token = 0;
 import { forkRain } from "./analysis.ts";
-import { advance, apply, create, DAY } from "./engine.ts";
+import {
+  advance,
+  apply,
+  create,
+  DAY,
+  type Action,
+  defaults,
+} from "./engine.ts";
 import {
   checkpoint,
   type Snapshot,
@@ -37,16 +44,17 @@ function progress(to: number) {
   }
 }
 
-function emit(force = false, analysis = false) {
+function emit(force = false, analysis = false, environment = false) {
   const now = performance.now();
   if (force || now - lastSent > 43) {
     self.postMessage({
       worlds: worlds.map((w, i) => {
         const dead = historyOf(w).since(sent[i] ?? 0);
         indexOfWorld(w).append(dead);
-        return { ...frame(w), reset: sent[i] === undefined, dead };
+        return { ...frame(w, environment), reset: sent[i] === undefined, dead };
       }),
       config: log.config,
+      ...(environment ? { environment: log } : {}),
       ...(analysis ? { commands: log.commands, engine: log.engine } : {}),
       speed,
       tick: log.tick,
@@ -74,13 +82,7 @@ function saveBranch() {
   archives.push(structuredClone(log));
   if (archives.length > 12) archives.shift();
 }
-function command(
-  side: number,
-  kind: "feed" | "rain" | "clear",
-  x = 0,
-  y = 0,
-  value = 1,
-) {
+function command(side: number, kind: Action["kind"], x = 0, y = 0, value = 1) {
   if (!worlds[side] || log.commands.length >= 10000)
     throw Error("無法新增操作，請確認世界或另存新檔");
   const c = { side, tick: log.tick, kind, x, y, value };
@@ -126,6 +128,31 @@ self.onmessage = ({ data: m }) => {
           });
         return;
       }
+      case "environment":
+        speed = 0;
+        emit(true, false, true);
+        return;
+      case "expedition": {
+        const next = fresh({
+          ...defaults,
+          ecology: true,
+          seasonal: true,
+          disasters: false,
+          corridor: false,
+          migrate: true,
+        });
+        next.tick = 100 * DAY;
+        next.fork = 20 * DAY;
+        next.commands = [
+          { side: 1, tick: 20 * DAY, kind: "corridor", value: 1, x: 0, y: 0 },
+          { side: 0, tick: 30 * DAY, kind: "drought", value: 1, x: 0, y: 0 },
+          { side: 1, tick: 30 * DAY, kind: "drought", value: 1, x: 0, y: 0 },
+        ];
+        validate(next);
+        saveBranch();
+        restore(next);
+        break;
+      }
       case "insights":
         speed = 0;
         emit(true, true);
@@ -164,7 +191,15 @@ self.onmessage = ({ data: m }) => {
         if (!worlds[1]) {
           log.fork = log.tick;
           worlds.push(copyWorld(worlds[0]));
-          command(1, "rain", 0, 0, forkRain(worlds[0].rain));
+          if (log.config.seasonal && m.corridor)
+            command(
+              1,
+              "corridor",
+              0,
+              0,
+              Number(!frame(worlds[0]).env?.corridor),
+            );
+          else command(1, "rain", 0, 0, forkRain(worlds[0].rain));
         }
         break;
       case "edit":

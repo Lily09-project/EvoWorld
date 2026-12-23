@@ -41,6 +41,7 @@ jobs:
       - run: node scripts/ecology.mjs
       - run: node scripts/insights.mjs
       - run: node scripts/lineage.mjs
+      - run: node scripts/environment.mjs
       - name: Measure rendering and simulation
         if: github.event_name != 'pull_request'
         run: pnpm benchmark

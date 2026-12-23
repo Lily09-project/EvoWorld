@@ -115,6 +115,19 @@ export async function account(
     end = target.died ?? until;
   let cursor = point?.offset ?? 0;
   const t = ledger(target.id);
+  const route: { tick: number; x: number; y: number }[] = [];
+  function record() {
+    if (
+      !w.env ||
+      w.tick < target.born ||
+      ((w.tick - target.born) % 20 !== 0 && w.tick !== end)
+    )
+      return;
+    const a =
+      w.tick === end ? target : w.animals.find((a) => a.id === target.id);
+    if (a) route.push({ tick: w.tick, x: a.x, y: a.y });
+  }
+  record();
   while (w.tick < end) {
     if (finished(w)) throw Error("incomplete");
     // On B, replay A up to the first B command, preserving same-tick ordering.
@@ -127,6 +140,7 @@ export async function account(
       if (c.side === branch) apply(w, c);
     }
     step(w, w.tick >= target.born ? t : undefined);
+    record();
     if ((w.tick - start) % 500 === 0) {
       if (!progress(w.tick - start, end - start)) return;
       await new Promise((resolve) => setTimeout(resolve, 0));
@@ -145,6 +159,15 @@ export async function account(
     t.birth -
     t.loss -
     target.energy;
-  return { ...t, start, end, initial, residual, error, final: target.energy };
+  return {
+    ...t,
+    route,
+    start,
+    end,
+    initial,
+    residual,
+    error,
+    final: target.energy,
+  };
 }
 export type Account = NonNullable<Awaited<ReturnType<typeof account>>>;

@@ -45,6 +45,22 @@
         </button>
       </section>
       <p id="ecology-status" hidden></p>
+      <section id="seasonBar" hidden aria-label="季節生態">
+        <div class="biome-strip">
+          <strong id="weather"></strong>
+          <select id="fieldMode" aria-label="環境圖層">
+            <option value="terrain">地形</option>
+            <option value="food">食物分布</option>
+            <option value="paths">可通行區</option>
+            <option value="flow">遷徙流向</option>
+          </select>
+          <button id="bridge"></button
+          ><button id="splitBridge">分岔 · 只改陸橋</button
+          ><button id="dry"></button><button id="burn">局部野火</button>
+          <button class="primary" id="envReport">遷徙報告</button>
+        </div>
+        <div id="mapKey"></div>
+      </section>
       <div class="view-options" role="group" aria-label="畫面配置">
         <button aria-controls="playback" aria-expanded="true">
           <i data-lucide="sliders-horizontal"></i>播放列
@@ -124,6 +140,7 @@
       </section>
       <nav id="lab" class="extras" aria-label="實驗室">
         <button id="insights">統計分析</button><button id="tree">家族樹</button
+        ><button id="expedition">季節實驗</button
         ><button id="tour">導覽實驗</button
         ><button id="switch">查看 B 島</button
         ><button id="stop">停止再生</button><button id="data">數據表</button

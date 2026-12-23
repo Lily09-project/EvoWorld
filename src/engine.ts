@@ -1,3 +1,13 @@
+import {
+  terrain,
+  index,
+  growth,
+  movement,
+  clearPath,
+  zone,
+} from "./terrain.ts";
+import { bridge, climate, disaster, type Environment } from "./climate.ts";
+import { settle, decide, guide } from "./migration.ts";
 import { attach, historyOf } from "./archive.ts";
 import {
   initialize,
@@ -21,6 +31,10 @@ export const clamp = (x: number, min: number, max: number) =>
   Math.max(min, Math.min(x, max));
 export type Config = {
   ecology?: boolean;
+  seasonal?: boolean;
+  corridor?: boolean;
+  migrate?: boolean;
+  disasters?: boolean;
   seed: number;
   count: number;
   mutation: number;
@@ -37,7 +51,7 @@ export const defaults: Config = {
 };
 export type Action = {
   tick: number;
-  kind: "rain" | "feed" | "clear";
+  kind: "rain" | "feed" | "clear" | "fire" | "drought" | "corridor";
   value: number;
   x: number;
   y: number;
@@ -50,6 +64,12 @@ export type Genes = {
 };
 export type Animal = Genes & {
   species?: Species;
+  home?: number;
+  settled?: number;
+  entered?: number;
+  goal?: number;
+  decided?: number;
+  intent?: boolean;
   captured?: boolean;
   id: number;
   family: number;
@@ -82,6 +102,11 @@ const emptyFlow = (): PlantFlow => ({
 });
 export type RecordRow = Partial<PlantFlow> & {
   hunters?: number;
+  temperature?: number;
+  rain?: number;
+  migrations?: number;
+  west?: number;
+  east?: number;
   energy?: number;
   day: number;
   count: number;
@@ -93,6 +118,7 @@ export type RecordRow = Partial<PlantFlow> & {
 };
 export type World = {
   flow: PlantFlow;
+  env?: Environment;
   ecology?: Ecology;
   config: Config;
   tick: number;
@@ -175,6 +201,8 @@ export function nearest(w: World, a: Animal) {
         const d =
           ((i % W) + 0.5 - a.x) ** 2 + (Math.floor(i / W) + 0.5 - a.y) ** 2;
         if (d < best || (d === best && (target < 0 || i < target))) {
+          if (w.env && !clearPath(w, a, (i % W) + 0.5, Math.floor(i / W) + 0.5))
+            continue;
           best = d;
           target = i;
         }
@@ -189,6 +217,15 @@ function report(w: World) {
     count ? w.animals.reduce((s, a) => s + a[key], 0) / count : 0;
   w.history.push({
     day: w.tick / DAY,
+    ...(w.env
+      ? {
+          temperature: w.env.temperature,
+          rain: w.env.rain,
+          migrations: w.env.daySettled,
+          west: w.animals.filter((a) => a.settled === 0).length,
+          east: w.animals.filter((a) => a.settled === 1).length,
+        }
+      : {}),
     count,
     births: w.births,
     deaths: w.deaths,
@@ -200,6 +237,7 @@ function report(w: World) {
     speed: mean("speed"),
   });
   if (w.history.length > 401) w.history.shift();
+  if (w.env) w.env.daySettled = 0;
   w.flow = emptyFlow();
   w.births = 0;
   w.deaths = 0;
@@ -231,23 +269,44 @@ export function create(config: Config = defaults): World {
     deaths: 0,
   };
   const seed = config.seed;
+  const t = config.seasonal ? terrain(seed) : undefined;
+  if (t) {
+    w.env = {
+      season: "春",
+      temperature: 16,
+      rain: 1,
+      corridor: !!config.corridor,
+      droughtUntil: 0,
+      droughts: [],
+      total: 0,
+      daySettled: 0,
+      migrations: [],
+      fires: [],
+      crossings: 0,
+      exits: 0,
+    };
+    climate(w);
+  }
+  const spawn = t ? cells.filter((i) => growth[t[i]]) : cells;
   for (const i of supply(config))
     if (
       random(seed, 0, i, 51) <
-      (config.habitat === "sparse"
-        ? 0.009
-        : config.habitat === "oasis"
-          ? 0.09
-          : 0.018)
+      (t ? growth[t[i]] : 1) *
+        (config.habitat === "sparse"
+          ? 0.009
+          : config.habitat === "oasis"
+            ? 0.09
+            : 0.018)
     )
       setFood(w, i, true);
   for (let j = 0; j < config.count; j++) {
     const id = w.next++,
       g = (n: number) => random(seed, 0, config.clone ? 0 : j % 40, n);
-    const cell = cells[Math.floor(random(seed, 0, id, 54) * cells.length)];
+    const cell = spawn[Math.floor(random(seed, 0, id, 54) * spawn.length)];
     w.animals.push({
       id,
       family: id,
+      ...(t ? { home: zone(cell % W), settled: zone(cell % W) } : {}),
       parent: 0,
       generation: 1,
       born: 0,
@@ -276,9 +335,40 @@ function event(w: World, label: string) {
   w.events.unshift("第 " + (w.tick / DAY).toFixed(1) + " 天 · " + label);
   w.events.length = Math.min(w.events.length, 60);
 }
+function fire(w: World, x: number, y: number) {
+  const t = terrain(w.config.seed);
+  let lost = 0;
+  for (const i of w.food) {
+    if (
+      (t[i] === 1 || t[i] === 2) &&
+      ((i % W) + 0.5 - x) ** 2 + (Math.floor(i / W) + 0.5 - y) ** 2 <= 144
+    ) {
+      setFood(w, i, false);
+      lost++;
+    }
+  }
+  w.env!.fires.push({ tick: w.tick, x, y, lost });
+  w.flow.removed += lost;
+  editPlants(w, -lost);
+  event(w, "野火 · 損失 " + lost + " 株");
+}
 export function apply(w: World, action: Action) {
+  if (action.kind === "fire") return fire(w, action.x, action.y);
+  if (action.kind === "corridor") {
+    bridge(w, !!action.value);
+    event(w, action.value ? "陸橋開放" : "陸橋關閉");
+    return;
+  }
+  if (action.kind === "drought") {
+    w.env!.droughtUntil = action.value ? w.tick + 10 * DAY : 0;
+    if (action.value) w.env!.droughts.push(w.tick);
+    climate(w);
+    event(w, action.value ? "乾旱 10 天" : "乾旱解除");
+    return;
+  }
   if (action.kind === "rain") {
     w.rain = action.value;
+    if (w.env) climate(w);
     event(
       w,
       w.rain === 0
@@ -291,6 +381,7 @@ export function apply(w: World, action: Action) {
   }
   const previousPlants = w.food.size;
   for (const cell of cells) {
+    if (w.env && !growth[terrain(w.config.seed)[cell]]) continue;
     if (
       ((cell % W) + 0.5 - action.x) ** 2 +
         (Math.floor(cell / W) + 0.5 - action.y) ** 2 >
@@ -309,6 +400,10 @@ export function apply(w: World, action: Action) {
   if (w.ecology) editPlants(w, delta);
   event(w, action.kind === "feed" ? "補充食物" : "局部枯萎");
 }
+// Keep variation in browser and Node libm implementations out of the
+// seasonal trajectory. Never change the legacy models' numeric precision.
+const position = (v: number) => Math.round(v * 1e6) / 1e6;
+const heading = (v: number) => Math.round(v * 1e7) / 1e7;
 function child(w: World, a: Animal) {
   const rng = (index: number) => random(w.config.seed, w.tick, a.id, index);
   const mutate = (value: number, lo: number, hi: number, n: number) =>
@@ -338,11 +433,29 @@ function child(w: World, a: Animal) {
         : v,
     ),
   };
-  const x = a.x + Math.cos(baby.angle),
+  let x = a.x + Math.cos(baby.angle),
     y = a.y + Math.sin(baby.angle);
-  if (land(x, y)) {
+  if (w.env) {
+    x = position(x);
+    y = position(y);
+  }
+  if (
+    w.env
+      ? clearPath(w, a, x, y) && terrain(w.config.seed)[index(x, y)] !== 8
+      : land(x, y)
+  ) {
     baby.x = x;
     baby.y = y;
+  }
+  if (w.env) {
+    baby.home = baby.settled =
+      terrain(w.config.seed)[index(baby.x, baby.y)] === 8
+        ? a.settled
+        : zone(baby.x);
+    delete baby.decided;
+    delete baby.goal;
+    delete baby.entered;
+    delete baby.intent;
   }
   a.children++;
   a.lastBirth = w.tick;
@@ -413,10 +526,16 @@ export function step(w: World, trace?: ReturnType<typeof ledger>) {
   if (!w.animals.length || w.animals.length >= LIMIT) return;
   const tick = ++w.tick,
     seed = w.config.seed;
+  const t = w.env ? terrain(seed) : undefined;
+  if (w.env) disaster(w, (x, y) => fire(w, x, y));
   const pool = supply(w.config),
     cell = pool[Math.floor(random(seed, tick, 0, 1) * pool.length)];
   const previousPlants = w.food.size;
-  if (random(seed, tick, 0, 2) < 0.46 * w.rain) setFood(w, cell, true);
+  if (
+    random(seed, tick, 0, 2) <
+    (t ? Math.min(1, 0.46 * w.env!.rain * growth[t[cell]]) : 0.46 * w.rain)
+  )
+    setFood(w, cell, true);
   w.flow.added += w.food.size - previousPlants;
   if (w.ecology) beginStep(w, w.food.size - previousPlants);
   const claims = new Map<number, { animal: Animal; d: number }>();
@@ -435,26 +554,43 @@ export function step(w: World, trace?: ReturnType<typeof ledger>) {
       }
     }
   }
+  if (w.env) {
+    if (tick % 100 === 1) decide(w);
+    for (const a of w.animals) if (a.goal !== undefined) guide(w, a);
+  }
   const observed = trace ? w.animals.find((a) => a.id === trace.id) : undefined;
   const initial = observed?.energy;
   const hunt = w.ecology ? steer(w) : undefined;
   if (trace && observed) trace.escape += initial! - observed.energy;
   for (const a of w.animals) {
-    const x = a.x + (Math.cos(a.angle) * a.v) / DAY,
+    if (t) a.angle = heading(a.angle);
+    let x = a.x + (Math.cos(a.angle) * a.v) / DAY,
       y = a.y + (Math.sin(a.angle) * a.v) / DAY;
-    if (land(x, y)) {
+    if (t) {
+      x = position(x);
+      y = position(y);
+    }
+    if (t ? clearPath(w, a, x, y) : land(x, y)) {
       a.x = x;
       a.y = y;
     } else {
       a.angle =
-        Math.atan2(50 - a.y, 80 - a.x) + (random(seed, tick, a.id, 5) - 0.5);
+        (t ? a.angle + Math.PI : Math.atan2(50 - a.y, 80 - a.x)) +
+        (random(seed, tick, a.id, 5) - 0.5);
       a.target = -1;
     }
-    const burn = cost(a, w.config.sightCost) / DAY;
+    const basal = w.env ? 3 + 0.035 * Math.abs(w.env.temperature - 20) : 3;
+    const factor = t ? movement[t[index(a.x, a.y)]] : 1;
+    const burn = t
+      ? (basal +
+          0.035 * a.v ** 2 * factor +
+          (w.config.sightCost ?? 0.05) * a.sight ** 2) /
+        DAY
+      : cost(a, w.config.sightCost) / DAY;
     if (a === observed && trace) {
       const scale = (w.ecology ? Math.min(1, a.energy / burn) : 1) / DAY;
-      trace.basal += 3 * scale;
-      trace.move += 0.035 * a.v ** 2 * scale;
+      trace.basal += basal * scale;
+      trace.move += 0.035 * a.v ** 2 * factor * scale;
       trace.vision += (w.config.sightCost ?? 0.05) * a.sight ** 2 * scale;
     }
     if (w.ecology) spend(w, a, burn);
@@ -527,6 +663,7 @@ export function step(w: World, trace?: ReturnType<typeof ledger>) {
       w,
       "族群滅絕 · 最後離開 #" + w.dead.at(-1)!.id + " · 第 " + tick + " 步",
     );
+  if (w.env) for (const a of next) settle(w, a);
   if (tick % DAY === 0) report(w);
 }
 export function advance(w: World, target: number) {

@@ -26,7 +26,10 @@ function statement(t: Account) {
     ["被捕食", -t.loss],
     ["末值", t.final],
   ] as const;
-  return `<p>重播第 ${t.start}～${t.end} 步 · ${Math.abs(t.error) < 1e-6 ? "核對相符" : "收支異常"}（誤差 ${t.error.toExponential(1)}）</p><table>${items.map(([k, v]) => `<tr><th>${k}</th><td>${fmt(v)}</td></tr>`).join("")}</table>${t.residual ? `死亡後土壤與散熱各 ${fmt(t.residual)}，未重複扣除。` : ""}`;
+  const route = t.route.length
+    ? `<details open><summary>移動軌跡 · ${t.route.length} 筆</summary><svg viewBox="0 0 160 100" role="img" aria-label="每 20 步取樣，圓點為起點" style="width:100%;background:#e7f2db;border-radius:10px"><rect x="77" width="6" height="100" fill="#85b5c4"/><rect x="77" y="46" width="6" height="8" fill="#e8c48a"/><polyline points="${t.route.map((p) => p.x + "," + p.y).join(" ")}" stroke="#124b41" stroke-width=".85" fill="none"/><circle cx="${t.route[0].x}" cy="${t.route[0].y}" r="2" fill="#c75427"/></svg>每 20 步取樣 · 圓點為起點，河道與橋位為示意。</details>`
+    : "";
+  return `${route}<p>重播第 ${t.start}～${t.end} 步 · ${Math.abs(t.error) < 1e-6 ? "核對相符" : "收支異常"}（誤差 ${t.error.toExponential(1)}）</p><table>${items.map(([k, v]) => `<tr><th>${k}</th><td>${fmt(v)}</td></tr>`).join("")}</table>${t.residual ? `死亡後土壤與散熱各 ${fmt(t.residual)}，未重複扣除。` : ""}`;
 }
 export function lineage(
   host: HTMLElement,

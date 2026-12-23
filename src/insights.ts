@@ -35,7 +35,7 @@ function download(blob: Blob, name: string) {
 }
 export function openInsights(state: Input, dead: Archive[], host: HTMLElement) {
   const { worlds, config, tick, fork, commands } = state;
-  const engine = config.ecology ? "1.1.0" : "1.0.0";
+  const engine = config.seasonal ? "1.2.0" : config.ecology ? "1.1.0" : "1.0.0";
   const all = worlds.map((w, i) => w.animals.concat(dead[i].since()));
   const roots = all[0]
     .filter((a) => !a.parent)
@@ -43,7 +43,11 @@ export function openInsights(state: Input, dead: Archive[], host: HTMLElement) {
     .sort((a, b) => a - b);
   const paired = worlds.length === 2;
   const last = Math.floor(tick / DAY);
-  const model = config.ecology ? "食物鏈" : "經典";
+  const model = config.seasonal
+    ? "季節生態"
+    : config.ecology
+      ? "食物鏈"
+      : "經典";
   const info =
     model +
     " · 種子 " +
@@ -65,14 +69,26 @@ export function openInsights(state: Input, dead: Archive[], host: HTMLElement) {
       " · 第 " +
       c.tick +
       " 步　" +
-      (c.kind === "rain"
-        ? "降雨 " + 100 * c.value + "%"
-        : (c.kind === "feed" ? "補給" : "清除") +
-          " (" +
-          fmt(c.x) +
-          ", " +
-          fmt(c.y) +
-          ")"),
+      (c.kind === "drought"
+        ? c.value
+          ? "乾旱 10 天"
+          : "解除乾旱"
+        : c.kind === "corridor"
+          ? c.value
+            ? "開放陸橋"
+            : "關閉陸橋"
+          : c.kind === "rain"
+            ? "降雨 " + 100 * c.value + "%"
+            : (c.kind === "fire"
+                ? "野火"
+                : c.kind === "feed"
+                  ? "補給"
+                  : "清除") +
+              " (" +
+              fmt(c.x) +
+              ", " +
+              fmt(c.y) +
+              ")"),
   );
   host.innerHTML = `<section class="insights"><h2>統計觀察室</h2><p>${info} · 引擎 ${engine}</p>
  <details><summary>干預紀錄 · ${commands.length} 筆</summary><ol>${record.map((x) => "<li>" + x + "</li>").join("")}</ol></details>
@@ -336,7 +352,10 @@ export function openInsights(state: Input, dead: Archive[], host: HTMLElement) {
       summary("全島 · 完整日食物流量", [
         ["新增", (r) => r.totals.added],
         ["攝食", (r) => r.totals.eaten],
-        ["人工移除", (r) => r.totals.removed],
+        [
+          config.seasonal ? "人工移除及野火" : "人工移除",
+          (r) => r.totals.removed,
+        ],
         ["循環再生", (r) => r.totals.recycled],
       ]);
     const valid = reports.map((r) => r.end >= r.start);

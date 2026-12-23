@@ -7,13 +7,19 @@ const browser = await chromium.launch({
   channel: process.platform === "win32" ? "chrome" : undefined,
 });
 try {
-  for (const [ecology, count, seed] of [
-    [false, 120, 2048],
-    [false, 500, 2048],
-    [true, 120, 2048],
-    [true, 500, 2048],
-    [true, 500, 4],
-  ]) {
+  const seasonal = process.argv.includes("--seasonal");
+  for (const [ecology, count, seed] of seasonal
+    ? [
+        [true, 120, 2048],
+        [true, 500, 2048],
+      ]
+    : [
+        [false, 120, 2048],
+        [false, 500, 2048],
+        [true, 120, 2048],
+        [true, 500, 2048],
+        [true, 500, 4],
+      ]) {
     const page = await browser.newPage();
     await page.goto(
       "http://127.0.0.1:" + server.httpServer.address().port + "/",
@@ -58,16 +64,20 @@ try {
     }
     const before = await memory();
     const log = {
-      ...fresh({ ...defaults, ecology, count, seed }),
+      ...fresh({
+        ...defaults,
+        ecology,
+        count,
+        seed,
+        ...(seasonal ? { seasonal: true, corridor: true } : {}),
+      }),
       tick: 200000,
     };
-    await page
-      .locator("#file")
-      .setInputFiles({
-        name: "test.json",
-        mimeType: "application/json",
-        buffer: Buffer.from(JSON.stringify(log)),
-      });
+    await page.locator("#file").setInputFiles({
+      name: "test.json",
+      mimeType: "application/json",
+      buffer: Buffer.from(JSON.stringify(log)),
+    });
     await page
       .locator("#tick")
       .filter({ hasText: "200000" })
