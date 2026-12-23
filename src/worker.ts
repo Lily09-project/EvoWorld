@@ -1,3 +1,4 @@
+import { forkRain } from "./analysis.ts";
 import { advance, apply, create, DAY } from "./engine.ts";
 import {
   checkpoint,
@@ -46,6 +47,7 @@ function emit(force = false) {
       speed,
       tick: log.tick,
       fork: log.fork,
+      edits: log.commands.length - Number(log.fork !== null),
       archives: archives.map((a) => a.tick),
     });
     sent = worlds.map((w) => w.dead.length);
@@ -114,7 +116,7 @@ self.onmessage = ({ data: m }) => {
         if (!worlds[1] && log.commands.length < 10000) {
           log.fork = log.tick;
           worlds.push(structuredClone(worlds[0]));
-          command(1, "rain", 0, 0, 0.5);
+          command(1, "rain", 0, 0, forkRain(worlds[0].rain));
         }
         break;
       case "edit":
@@ -155,7 +157,7 @@ self.onmessage = ({ data: m }) => {
         });
         break;
       case "save":
-        self.postMessage({ save: log });
+        self.postMessage({ save: log, slot: m.slot });
         break;
       case "auto":
         self.postMessage({ auto: log });

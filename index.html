@@ -1,6 +1,7 @@
 <!doctype html>
 <html lang="zh-Hant">
   <head>
+    <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>EvoWorld · 人工生命演化模擬器</title>
@@ -78,8 +79,8 @@
           ><button data-speed="16">16×</button>
         </div>
         <div class="time">
-          <strong id="day"></strong
-          ><input
+          <div><strong id="day"></strong><small id="tick"></small></div>
+          <input
             type="range"
             id="scrub"
             min="0"
@@ -101,7 +102,16 @@
       <div id="guide" role="status" hidden></div>
       <section class="charts">
         <div>
-          <h2>族群變化 <span id="legend"></span></h2>
+          <h2>
+            族群變化
+            <select id="period" aria-label="趨勢區間">
+              <option value="400">400 天</option>
+              <option value="100">100 天</option>
+              <option value="30">30 天</option>
+              <option value="7">7 天</option>
+            </select>
+            <span id="legend"></span>
+          </h2>
           <canvas id="chart"></canvas>
         </div>
         <div>

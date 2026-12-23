@@ -645,3 +645,17 @@ dialog input[type="number"] {
 #inspect .row {
   gap: 4px;
 }
+
+#tick {
+  display: block;
+  font-variant-numeric: tabular-nums;
+}
+#period {
+  font: inherit;
+  font-size: 13px;
+  background: white;
+  color: #235440;
+  border: 1px solid #b5cabc;
+  border-radius: 8px;
+  padding: 4px;
+}

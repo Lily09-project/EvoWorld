@@ -1,5 +1,7 @@
+import { chart, exportCard } from "./charts.ts";
+import { chance, forkRain, summaryHtml } from "./analysis.ts";
 import "./style.css";
-import { localWorld } from "./storage.ts";
+import { localWorld, showSlots } from "./storage.ts";
 import {
   createIcons,
   createElement,
@@ -68,6 +70,7 @@ type State = {
   fork: number | null;
   speed: number;
   archives: number[];
+  edits: number;
 };
 let state: State,
   side = 0,
@@ -126,61 +129,18 @@ function modal(html: string) {
   get("modal").innerHTML = html;
   dialog.showModal();
 }
+let range = 400;
 function bars(id: string, genes = false) {
-  const target = canvas(id),
-    width = target.clientWidth,
-    height = target.clientHeight;
-  target.width = width * 2;
-  target.height = height * 2;
-  const ctx = target.getContext("2d")!;
-  ctx.scale(2, 2);
-  const sets = state.worlds.map((w) => {
-    if (genes) {
-      const bins = Array(10).fill(0);
-      w.animals.forEach((a) => bins[Math.min(9, Math.floor(a.sight - 2))]++);
-      return bins;
-    }
-    return [...w.history.map((row) => row.count), w.animals.length];
-  });
-  const peak = Math.max(1, ...sets.flat());
-  ctx.font = "11px system-ui";
-  for (const i of [0, 0.5, 1]) {
-    const y = height - 20 - i * (height - 30);
-    ctx.fillStyle = "#69766b";
-    ctx.fillText(String(Math.round(i * peak)), 0, y + 4);
-    ctx.fillStyle = "#e8ebe2";
-    ctx.fillRect(32, y, width - 35, 1);
-  }
-  const span = Math.max(...sets.map((s) => s.length));
-  sets.forEach((values, j) => {
-    ctx.strokeStyle = ctx.fillStyle = j ? "#da7e40" : "#28765c";
-    ctx.lineWidth = 2.5;
-    ctx.beginPath();
-    values.forEach((n, i) => {
-      const step = (width - 36) / (genes ? 10 : span - 1);
-      const y = height - 20 - (n / peak) * (height - 30);
-      if (genes) {
-        const bar = step / sets.length;
-        ctx.fillRect(32 + i * step + j * bar, y, bar - 2, height - 20 - y);
-        if (!j) {
-          ctx.fillStyle = "#69766b";
-          ctx.fillText(String(i + 2), 32 + i * step, height - 3);
-          ctx.fillStyle = "#28765c";
-        }
-      } else ctx.lineTo(32 + step * i, y);
-    });
-    ctx.stroke();
-  });
-  if (!genes) {
-    ctx.fillStyle = "#69766b";
-    ctx.fillText(
-      "第 " + state.worlds[0].history[0].day + " 天",
-      32,
-      height - 3,
-    );
-    ctx.fillText("目前", width - 28, height - 3);
-  }
+  chart(state, id, genes, range);
 }
+get("period").onchange = () => {
+  range = Number(input("period").value);
+  bars("chart");
+};
+get("png").onclick = () => {
+  paint();
+  exportCard(state, range);
+};
 const reduced = window.matchMedia("(prefers-reduced-motion: reduce)");
 let received = 0,
   pendingFrame = 0,
@@ -404,7 +364,10 @@ function render() {
     label.className = side === i ? "active" : "";
   });
   get("rain").querySelector("span")!.textContent = w.rain < 1 ? "降雨" : "乾旱";
-  get("day").textContent = "第 " + (state.tick / DAY).toFixed(1) + " 天";
+  get("tick").textContent = "第 " + state.tick + " 步";
+  if (!scrubbing)
+    get("day").textContent =
+      "第 " + (Math.floor(state.tick / 20) / 10).toFixed(1) + " 天";
   if (!scrubbing) {
     input("scrub").max = String(state.tick);
     input("scrub").value = String(state.tick);
@@ -443,6 +406,12 @@ worker.onmessage = ({ data }) => {
   }
   if (data.events) {
     download(JSON.stringify(data.events, null, 2), "events.json");
+    return;
+  }
+  if (data.slot) {
+    localWorld(data.save, data.slot)
+      .then(() => tip("已儲存至此裝置"))
+      .catch(() => tip("無法儲存，請下載 JSON。"));
     return;
   }
   if (data.save) {
@@ -631,11 +600,22 @@ get("rain").onclick = () =>
 get("play").onclick = () => send("speed", { value: state.speed ? 0 : rate });
 get("step").onclick = () => send("step");
 get("fork").onclick = () => {
+  const rain = state.worlds[0].rain;
+  if (state.worlds[0].done) {
+    tip("此島模擬已結束，請先回溯。");
+    return;
+  }
   send("fork");
   side = 1;
   focus(0);
   fit();
-  tip("已複製世界。B 島食物再生減半，點選島嶼切換觀察。");
+  tip(
+    "食物再生機率 · A 島 " +
+      chance(rain) +
+      "，B 島 " +
+      chance(forkRain(rain)) +
+      "。",
+  );
 };
 function reset(config: Config) {
   side = 0;
@@ -667,7 +647,7 @@ get("new").onclick = () => {
 };
 get("help").onclick = () =>
   modal(
-    "<h2>觀察你的第一座島</h2><p>點擊生物查看能量，白圈是感知範圍。金色小果實提供 18 能量。拖曳移動，滾輪縮放。</p><p>分岔會從此刻複製 B 島並啟動乾旱。點一座島切換觀察，補食與枯萎工具可改變局部資源。</p><p>時間軸可回到過去，原進度保留在歷史。離開網頁前請下載存檔。</p><p>空白鍵 暫停／播放　. 單步　F 跟隨　← → 選擇生物</p>",
+    "<h2>觀察你的第一座島</h2><p>點擊生物查看能量，白圈是感知範圍。金色小果實提供 18 能量。拖曳移動，滾輪縮放。</p><p>分岔時若 A 島正常降雨，B 島改為乾旱。若 A 島已乾旱或停止再生，B 島恢復正常。點一座島切換觀察，補食與枯萎工具可改變局部資源。</p><p>時間軸可回到過去，原進度保留在歷史。離開網頁前請下載存檔。</p><p>空白鍵 暫停／播放　. 單步　F 跟隨　← → 選擇生物</p>",
   );
 get("save").onclick = () => send("save");
 get("load").onclick = () => input("file").click();
@@ -746,6 +726,17 @@ get("history").onclick = async () => {
     };
     get("modal").append(restore);
   }
+  await showSlots(
+    get("modal"),
+    (slot) => {
+      send("save", { slot });
+      dialog.close();
+    },
+    (log) => {
+      send("load", { log });
+      dialog.close();
+    },
+  );
 };
 input("scrub").oninput = () => {
   scrubbing = true;
@@ -759,7 +750,13 @@ input("scrub").onchange = () => {
   focus(0);
 };
 document.onkeydown = (e) => {
-  if (dialog.open || !state || e.target instanceof HTMLInputElement) return;
+  if (
+    dialog.open ||
+    !state ||
+    e.target instanceof HTMLInputElement ||
+    e.target instanceof HTMLSelectElement
+  )
+    return;
   if (e.code === "Space" && !(e.target instanceof HTMLButtonElement)) {
     e.preventDefault();
     get("play").click();
@@ -821,8 +818,13 @@ function updateTour() {
       render();
     };
   } else if (state.worlds.length === 1) {
-    msg = "2 / 3　白圈是感知範圍。分岔後，B 島食物再生機率從 46% 降為 23%。";
-    label = "建立乾旱對照";
+    msg =
+      "2 / 3　白圈是感知範圍。食物再生機率 A 島 " +
+      chance(world().rain) +
+      "，B 島 " +
+      chance(forkRain(world().rain)) +
+      "。";
+    label = "建立降雨對照";
     action = () => get("fork").click();
   } else if (state.tick < 100 * DAY) {
     msg = "3 / 3　可用 16× 觀察變化，或直接模擬至第 100 天。";
@@ -849,6 +851,12 @@ function updateTour() {
       send("seek", { tick: 20 * DAY });
     };
   }
+  if (state.edits || (state.fork !== null && state.fork !== 20 * DAY))
+    msg =
+      "已偏離標準導覽（額外干預 " +
+      state.edits +
+      " 次），按導覽實驗可重跑。" +
+      msg;
   if (g.dataset.msg === msg) return;
   g.dataset.msg = msg;
   g.textContent = msg;
@@ -898,7 +906,9 @@ get("data").onclick = () =>
           (w, i) =>
             "<h3>" +
             (i ? "B" : "A") +
-            " 島</h3><p>" +
+            " 島</h3>" +
+            summaryHtml(w, dead[i]) +
+            "<p>" +
             Array.from(
               { length: 10 },
               (_, j) =>
@@ -927,37 +937,3 @@ get("data").onclick = () =>
         )
         .join(""),
   );
-get("png").onclick = () => {
-  const out = document.createElement("canvas");
-  out.width = 1200;
-  out.height = 790;
-  const c = out.getContext("2d")!;
-  c.fillStyle = "#fafbf5";
-  c.fillRect(0, 0, 1200, 790);
-  c.fillStyle = "#154b37";
-  c.font = "bold 28px system-ui";
-  c.fillText(
-    "EvoWorld   /   SEED " +
-      state.config.seed +
-      "   ·   " +
-      get("day").textContent,
-    32,
-    50,
-  );
-  const width = 1140 / state.worlds.length;
-  state.worlds.forEach((_, i) => {
-    c.fillStyle = i ? "#ac5421" : "#28765c";
-    c.fillText(get(i ? "labelB" : "labelA").textContent!, 30 + i * width, 102);
-    c.drawImage(canvas(i ? "B" : "A"), 30 + i * width, 125, width - 4, 360);
-  });
-  bars("chart");
-  bars("genes", true);
-  ["chart", "genes"].forEach((id, i) => {
-    c.fillText(i ? "感知半徑（格）" : "存活數（隻）", 32 + i * 580, 535);
-    c.drawImage(canvas(id), 30 + i * 580, 550, 550, 210);
-  });
-  const link = document.createElement("a");
-  link.download = "EvoWorld.png";
-  link.href = out.toDataURL();
-  link.click();
-};

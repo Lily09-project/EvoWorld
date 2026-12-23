@@ -69,6 +69,25 @@ try {
     await page.locator("#number").fill("123");
     await page.locator("#setup button").click();
     await page.getByText(/SEED 123/).waitFor();
+    await page.locator("#new").click();
+    await page.selectOption("#habitat", "sparse");
+    await page.fill("#number", "2048");
+    await page.click("#setup button");
+    await page.locator("#labelA").filter({ hasText: "乾旱" }).waitFor();
+    await page.click("#fork");
+    await page.locator("#labelB").filter({ hasText: "正常降雨" }).waitFor();
+    await page.click("#step");
+    await page.locator('#play[data-running="false"]').waitFor();
+    const tick = Number((await page.innerText("#tick")).match(/\d+/)[0]);
+    await page.click("#step");
+    await page.getByText("第 " + (tick + 1) + " 步", { exact: true }).waitFor();
+    await page.selectOption("#period", "7");
+    await page.click("#data");
+    await page
+      .getByText(/平均能量/)
+      .first()
+      .waitFor();
+    await page.keyboard.press("Escape");
     await page.locator("#tour").click();
     const next = page.locator("#guide .primary");
     await next.click();
@@ -84,10 +103,21 @@ try {
       await page.locator("#" + button).click();
       assert.equal(await (await pending).failure(), null);
     }
+    await page.locator("#stop").click();
+    await page.getByText(/已偏離標準導覽/).waitFor();
     await next.click();
     await page.getByText("第 20.0 天", { exact: true }).waitFor();
     await page.locator("#stop").click();
     await page.getByText("恢復再生").waitFor();
+    await page.click("#history");
+    await page.click('[data-slot="slot1"]');
+    await page.getByText("已儲存至此裝置", { exact: true }).waitFor();
+    await page.reload();
+    await page.waitForSelector("#animal");
+    await page.click("#history");
+    await page.click('[data-restore="slot1"]');
+    await page.getByText("第 4000 步", { exact: true }).waitFor();
+    await page.locator("#B").waitFor();
     console.log(name, "passed");
     await page.close();
   }
