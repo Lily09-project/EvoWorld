@@ -10,6 +10,6 @@
 
 每次發行均須核對對應提交的雲端狀態和 [Pages](GITHUB_PAGES.md) 版本檔。
 
-## v1.3.0 候選版
+## v1.3.0
 
 核對 reports/brain.jsonl，執行 node scripts/brain.mjs 與舊套件。補記真機、Safari、NVDA、VoiceOver、完整歷史回歸。合併前確認最後有效版本與回退。 [細節與驗收範圍](BRAIN.md)

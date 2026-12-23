@@ -54,6 +54,6 @@ flowchart LR
 
 [四季與遷徙](ENVIRONMENT.md) 列出每步順序、棲地成本、定居及繁殖口徑。以 node scripts/seasonal.ts 重建[百日配對原始結果](../reports/seasonal.csv)。
 
-## v1.3.0 候選版
+## v1.3.0
 
 8→6→2，共 68 項。沿用上次感知時保留原推論時間。以相同輸入及速限比較兩組參數，分開呈現逃逸與碰壁。 [細節與驗收範圍](BRAIN.md)

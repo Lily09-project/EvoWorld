@@ -8,7 +8,7 @@
 
 **[在瀏覽器直接試玩](https://lily09-project.github.io/EvoWorld/)**　·　[3 分鐘 Demo 路線](#3-分鐘-demo-路線)　·　[30 組乾旱實驗](reports/drought.csv)　·　[測試與發布](https://github.com/Lily09-project/EvoWorld/actions/workflows/pages.yml)
 
-> **v1.3.0 開發中**　加入神經決策圖、家族回查、親子同輸入比較與單步重播，並優化食物密度查詢。 [候選版紀錄](docs/BRAIN.md)
+> **v1.3.0**　[開啟正式站](https://lily09-project.github.io/EvoWorld/) · 觀察 #121 如何轉向與加速，再從家族樹比較親代 #6 的網路參數。 [使用與限制](docs/BRAIN.md)
 
 > **v1.2.0**　新世界可選季節生態。執行「季節實驗」，觀察陸橋開放後，哪些生物能在對岸定居。[實驗方法與結果](docs/ENVIRONMENT.md) · [實際畫面](docs/screenshots/season-world.png)
 

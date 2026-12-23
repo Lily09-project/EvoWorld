@@ -109,6 +109,10 @@ Node 29 項、九尺寸、Chrome 及 Edge 的家族與統計操作通過。匯�
 
 [環境地圖](screenshots/season-world.png) · [遷徙面板](screenshots/season-1440.png) · [手機](screenshots/season-375.png)。未測實體手機、讀屏、Safari 及 Firefox。
 
-## v1.3.0 候選版
+## v1.3.0
 
 Chrome、Edge 與 Playwright Firefox 檢查九寬度、60 條連線、16 個節點、68 筆輸出、自動單步、JSON 重載及親代回查。另以 Mozilla Firefox 162.0.2 驗證上版正式站與本機百日 0／166。 [細節與驗收範圍](BRAIN.md)
+
+[Safari 測試](https://github.com/Lily09-project/EvoWorld/actions/runs/51388388370)獨立列管，未驗證的操作移至下一版。[GitHub Linux 基準](https://github.com/Lily09-project/EvoWorld/actions/runs/51387712298/job/158773823544)的經典桌機 500 隻空白頁 60.4 Hz、模擬中位 59.88 FPS。
+
+本版只交付已有測試證據的範圍。下一版補驗 真機直橫切換與存檔、NVDA 與 VoiceOver、F1～F8 完整人工追蹤、60 Hz 下神經面板的獨立幀率與反覆開合記憶體測試。
