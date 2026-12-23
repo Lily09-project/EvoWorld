@@ -1,4 +1,18 @@
 import { attach, historyOf } from "./archive.ts";
+import {
+  initialize,
+  editPlants,
+  beginStep,
+  steer,
+  spend,
+  graze,
+  capture,
+  recycle,
+  canBreed,
+  regrow,
+  type Ecology,
+  type Species,
+} from "./ecology.ts";
 export const W = 160,
   H = 100,
   DAY = 200,
@@ -6,6 +20,7 @@ export const W = 160,
 export const clamp = (x: number, min: number, max: number) =>
   Math.max(min, Math.min(x, max));
 export type Config = {
+  ecology?: boolean;
   seed: number;
   count: number;
   mutation: number;
@@ -34,6 +49,8 @@ export type Genes = {
   turn: number;
 };
 export type Animal = Genes & {
+  species?: Species;
+  captured?: boolean;
   id: number;
   family: number;
   parent: number;
@@ -61,6 +78,7 @@ export type RecordRow = {
   speed: number;
 };
 export type World = {
+  ecology?: Ecology;
   config: Config;
   tick: number;
   next: number;
@@ -230,6 +248,7 @@ export function create(config: Config = defaults): World {
         : [],
     });
   }
+  if (config.ecology) initialize(w);
   report(w);
   return attach(w);
 }
@@ -250,6 +269,7 @@ export function apply(w: World, action: Action) {
     );
     return;
   }
+  const previousPlants = w.food.size;
   for (const cell of cells) {
     if (
       ((cell % W) + 0.5 - action.x) ** 2 +
@@ -263,6 +283,7 @@ export function apply(w: World, action: Action) {
     )
       setFood(w, cell, action.kind === "feed");
   }
+  if (w.ecology) editPlants(w, w.food.size - previousPlants);
   event(w, action.kind === "feed" ? "補充食物" : "局部枯萎");
 }
 function child(w: World, a: Animal) {
@@ -303,6 +324,7 @@ function child(w: World, a: Animal) {
   a.children++;
   a.lastBirth = w.tick;
   a.energy -= 45;
+  if (w.ecology) w.ecology.heat += 5;
   w.births++;
   if (baby.generation > 1 && w.births === 1)
     event(
@@ -357,9 +379,12 @@ export function step(w: World) {
     seed = w.config.seed;
   const pool = supply(w.config),
     cell = pool[Math.floor(random(seed, tick, 0, 1) * pool.length)];
+  const previousPlants = w.food.size;
   if (random(seed, tick, 0, 2) < 0.46 * w.rain) setFood(w, cell, true);
+  if (w.ecology) beginStep(w, w.food.size - previousPlants);
   const claims = new Map<number, { animal: Animal; d: number }>();
   for (const a of w.animals) {
+    if (a.species === "hunter") continue;
     if (tick % 5 === 1 || (a.target >= 0 && !w.food.has(a.target))) {
       a.target = nearest(w, a);
       const dx = a.target < 0 ? 0 : (a.target % W) + 0.5 - a.x,
@@ -373,6 +398,7 @@ export function step(w: World) {
       }
     }
   }
+  const hunt = w.ecology ? steer(w) : undefined;
   for (const a of w.animals) {
     const x = a.x + (Math.cos(a.angle) * a.v) / DAY,
       y = a.y + (Math.sin(a.angle) * a.v) / DAY;
@@ -384,7 +410,10 @@ export function step(w: World) {
         Math.atan2(50 - a.y, 80 - a.x) + (random(seed, tick, a.id, 5) - 0.5);
       a.target = -1;
     }
-    a.energy -= cost(a, w.config.sightCost) / DAY;
+    const burn = cost(a, w.config.sightCost) / DAY;
+    if (w.ecology) spend(w, a, burn);
+    else a.energy -= burn;
+    if (a.species === "hunter") continue;
     const i = Math.floor(a.x) + Math.floor(a.y) * W;
     if (!w.food.has(i)) continue;
     const d = ((a.x % 1) - 0.5) ** 2 + ((a.y % 1) - 0.5) ** 2;
@@ -399,29 +428,39 @@ export function step(w: World) {
       claims.set(i, { animal: a, d });
   }
   for (const [i, { animal }] of claims) {
-    animal.energy = Math.min(120, animal.energy + 18);
+    if (w.ecology) graze(w, animal);
+    else animal.energy = Math.min(120, animal.energy + 18);
     setFood(w, i, false);
   }
+  if (hunt) capture(w, hunt);
   const next: Animal[] = [];
   for (const a of w.animals) {
     const age = tick - a.born;
-    if (a.energy <= 0 || age >= 60 * DAY) {
+    if (a.energy <= 0 || age >= 60 * DAY || a.captured) {
       w.deaths++;
       a.died = tick;
+      if (w.ecology) recycle(w, a);
       historyOf(w).append(a);
       if (w.deaths === 1 || w.animals.length < 6)
-        event(w, "#" + a.id + (a.energy <= 0 ? " 耗盡能量" : " 壽終"));
+        event(
+          w,
+          "#" +
+            a.id +
+            (a.captured ? " 遭捕食" : a.energy <= 0 ? " 耗盡能量" : " 壽終"),
+        );
       continue;
     }
     next.push(a);
     if (
       age >= 3 * DAY &&
       tick - a.lastBirth >= 2 * DAY &&
-      a.energy >= a.threshold
+      a.energy >= a.threshold &&
+      (!w.ecology || canBreed(a, age))
     )
       next.push(child(w, a));
   }
   w.animals = next;
+  if (w.ecology) regrow(w, (i) => setFood(w, i, true));
   if (!next.length)
     event(
       w,

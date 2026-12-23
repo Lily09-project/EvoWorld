@@ -772,3 +772,28 @@ aside {
     padding: 0 1vw;
   }
 }
+.start-here {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0 0 12px;
+  padding: 10px;
+  border: 1px solid var(--stroke);
+  border-radius: 12px;
+  background: var(--soft);
+}
+.start-here div {
+  flex: 1 1 220px;
+}
+.start-here p {
+  margin: 4px 0;
+}
+.start-here[hidden],
+.immersive .start-here {
+  display: none;
+}
+#ecology-status {
+  font-size: 0.9rem;
+  margin: 0 0 12px;
+}

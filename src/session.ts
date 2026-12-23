@@ -14,7 +14,10 @@ export function validate(input: Log) {
     Number.isSafeInteger(n) && n >= min && n <= max;
   if (
     input.version !== 1 ||
-    (input.engine !== undefined && input.engine !== "1.0.0") ||
+    ![undefined, true, false].includes(input.config.ecology) ||
+    (input.config.ecology
+      ? input.engine !== "1.1.0" || input.config.count < 2
+      : input.engine !== undefined && input.engine !== "1.0.0") ||
     ![undefined, "grass", "sparse", "oasis"].includes(input.config.habitat) ||
     ![undefined, true, false].includes(input.config.clone) ||
     ![undefined, 0.05, 0.1].includes(input.config.sightCost) ||
@@ -51,7 +54,7 @@ export function validate(input: Log) {
 export function fresh(config = defaults): Log {
   return {
     version: 1,
-    engine: "1.0.0",
+    engine: config.ecology ? "1.1.0" : "1.0.0",
     config,
     tick: 0,
     fork: null,
@@ -79,8 +82,7 @@ export function replay(log: Log, point?: Snapshot) {
   // A fork is recorded by the first B intervention, after any same-tick A edits.
   for (const command of log.commands.slice(point?.offset ?? 0)) {
     run(command.tick);
-    if (command.side === 1 && !worlds[1])
-      worlds.push(copyWorld(worlds[0]));
+    if (command.side === 1 && !worlds[1]) worlds.push(copyWorld(worlds[0]));
     apply(worlds[command.side], command);
   }
   run(log.tick);
@@ -91,6 +93,7 @@ export function finished(w: World) {
 }
 export function frame(w: World) {
   return {
+    ecology: w.ecology,
     tick: w.tick,
     rain: w.rain,
     animals: w.animals,

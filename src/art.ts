@@ -120,14 +120,65 @@ function landscape() {
   return canvas;
 }
 let base: HTMLCanvasElement | undefined;
+const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
+let still = motion.matches;
+motion.addEventListener("change", () => {
+  still = motion.matches;
+});
+
+function triangle(
+  c: Pen,
+  x: number,
+  y: number,
+  dx: number,
+  dy: number,
+  color: string,
+) {
+  c.beginPath();
+  c.moveTo(x - dx, y);
+  c.lineTo(x, y + dy);
+  c.lineTo(x + dx, y);
+  c.closePath();
+  c.fillStyle = color;
+  c.fill();
+}
+
+function hunter(c: Pen, a: Animal, color: string, bob: number) {
+  const fur = "#2e2448";
+  const ear = 0.65 + a.sight * 0.052;
+  // Pointed ears encode sight, the banded tail length encodes speed.
+  const tip = -0.97 - a.speed / 30;
+  oval(c, tip, 0.12 + bob * 0.14, 0.53, 0.25, fur, -0.38 + 0.3 * bob);
+  oval(c, tip - 0.18, 0.18 + bob * 0.1, 0.12, 0.22, color, -0.3);
+  for (const sign of [-1, 1]) {
+    triangle(c, sign * 0.63, -0.48, 0.49, -ear, fur);
+    triangle(c, sign * 0.63, -0.57, 0.23, -0.58 * ear, color);
+  }
+  oval(c, 0, 0, 1.22, 0.94, fur);
+  oval(c, 0.08, 0.18, 1.02, 0.66, color);
+  oval(c, 0.08, -0.16, 1.05, 0.57, fur);
+  for (const sign of [-1, 1]) {
+    const x = 0.1 + sign * 0.47;
+    oval(c, x, -0.1, 0.32, 0.21, "#ffedac", -0.4 * sign);
+    oval(c, x + 0.035, -0.1, 0.065, 0.18, fur);
+    triangle(c, 0.11 + sign * 0.31, 0.36, 0.13, 0.37, "#fffbe6");
+  }
+  triangle(c, 0.11, 0.38, 0.15, 0.12, fur);
+}
+
 export function creature(c: Pen, a: Animal, s: number, time: number) {
   const color = colors[a.family % colors.length];
   c.save();
   c.scale(s, s);
   const dir = Math.cos(a.angle) < 0 ? -1 : 1;
   c.scale(dir, 1);
-  const bob = Math.sin(time * 0.016 + a.id);
+  const bob = still ? 0 : Math.sin(time * 0.016 + a.id);
   oval(c, 0, 0.71, 1.13, 0.39, "#243e3755");
+  if (a.species === "hunter") {
+    hunter(c, a, color, bob);
+    c.restore();
+    return;
+  }
   const outline = "#263e36";
   const size = 0.42 + a.speed / 22;
   oval(c, -0.95, 0.1 + 0.25 * bob, size, 0.32, outline, 0.4 * bob);
@@ -160,6 +211,8 @@ const cell = 52;
 atlas.width = cell * colors.length * 7;
 atlas.height = cell * 11 * 2;
 const ready = new Set<number>();
+// Keep the original single-species texture cost until a hunter is visible.
+let predators: HTMLCanvasElement | undefined;
 const fruit = document.createElement("canvas");
 fruit.width = fruit.height = 48;
 const fruitPen = fruit.getContext("2d")!;
@@ -170,26 +223,36 @@ oval(fruitPen, 0, -0.08, 0.36, 0.36, "#fded73");
 oval(fruitPen, 0.19, -0.53, 0.27, 0.13, "#42753f", -0.5);
 
 function miniature(c: Pen, a: Animal, size: number, time: number) {
-  const phase = Math.round((Math.sin(time * 0.016 + a.id) + 1) * 3);
-  const col = (a.family % colors.length) * 7 + phase;
+  const predator = a.species === "hunter";
+  const steps = predator ? 1 : 3;
+  const phase = still
+    ? steps
+    : Math.round((Math.sin(time * 0.016 + a.id) + 1) * steps);
+  const col = (a.family % colors.length) * (steps * 2 + 1) + phase;
   const dir = Math.cos(a.angle) < 0 ? -1 : 1;
   const row = (Math.round(a.sight) - 2) * 2 + Number(dir === -1);
-  const key = row * colors.length * 7 + col;
+  const key = (predator ? 2048 : 0) + row * colors.length * 7 + col;
+  if (predator && !predators) {
+    predators = document.createElement("canvas");
+    predators.width = cell * colors.length * 3;
+    predators.height = atlas.height;
+  }
+  const sheet = predator ? predators! : atlas;
   const x = col * cell,
     y = row * cell;
   if (!ready.has(key)) {
-    const pen = atlas.getContext("2d")!;
+    const pen = sheet.getContext("2d")!;
     pen.setTransform(dir, 0, 0, 1, x + 26, y + 26);
     creature(
       pen,
       { ...a, angle: 0, id: 0, speed: 8, sight: Math.round(a.sight) },
       12,
-      Math.asin(phase / 3 - 1) / 0.016,
+      Math.asin(phase / steps - 1) / 0.016,
     );
     ready.add(key);
   }
   const r = (size * 26) / 12;
-  c.drawImage(atlas, x, y, cell, cell, a.x - r, a.y - r, 2 * r, 2 * r);
+  c.drawImage(sheet, x, y, cell, cell, a.x - r, a.y - r, 2 * r, 2 * r);
 }
 export function draw(
   canvas: HTMLCanvasElement,
@@ -237,15 +300,16 @@ export function draw(
   const focus = world.animals.find((a) => a.id === selected);
   if (focus) {
     c.lineWidth = 1.5 / scale;
-    c.strokeStyle = "#ffffff";
-    c.setLineDash([3 / scale, 3 / scale]);
+    const hunting = focus.species === "hunter";
+    c.strokeStyle = hunting ? "#441736" : "#ffffff";
+    c.setLineDash(hunting ? [8 / scale, 2 / scale] : [3 / scale, 3 / scale]);
     c.beginPath();
     c.arc(focus.x, focus.y, focus.sight, 0, Math.PI * 2);
-    c.fillStyle = "#ffffdd2e";
+    c.fillStyle = hunting ? "#fa756f33" : "#ffffdd2e";
     c.fill();
     c.stroke();
     c.setLineDash([]);
-    if (focus.target >= 0) {
+    if (!hunting && focus.target >= 0) {
       c.beginPath();
       c.moveTo(focus.x, focus.y);
       c.lineTo((focus.target % W) + 0.5, Math.floor(focus.target / W) + 0.5);
@@ -255,7 +319,20 @@ export function draw(
   for (const a of world.animals) {
     if (Math.abs(a.x - v.x) > halfWidth || Math.abs(a.y - v.y) > halfHeight)
       continue;
-    const size = a === focus ? 1.3 : Math.max(0.84, 4 / scale);
+    let size = a === focus ? 1.3 : Math.max(0.84, 4 / scale);
+    const age = world.tick - a.born;
+    if (a.born > 0 && age >= 0 && age < 16) {
+      // Tied to simulation time so pause and replay preserve the birth cue.
+      const t = still ? 0.5 : age / 16;
+      c.globalAlpha = (family && a.family !== family ? 0.25 : 1) * (1 - t);
+      c.strokeStyle = "#fffac8";
+      c.lineWidth = 2 / scale;
+      c.beginPath();
+      c.arc(a.x, a.y, size * (1.5 + 1.45 * t), 0, 2 * Math.PI);
+      c.stroke();
+      c.globalAlpha = 1;
+      if (!still) size *= 1 - 0.42 * (1 - t) ** 3;
+    }
     if (a !== focus && scale < 12 && a.family !== family) {
       if (family) c.globalAlpha = 0.25;
       miniature(c, a, size, time);

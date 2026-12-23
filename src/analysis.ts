@@ -16,6 +16,7 @@ export function summary(w: Frame, dead: Animal[]) {
   const energy = living.reduce((n, a) => n + a.energy, 0);
   const life = dead.reduce((n, a) => n + (a.died! - a.born), 0);
   const starved = dead.filter((a) => a.energy <= 0).length;
+  const captured = dead.filter((a) => a.captured).length;
   const families = new Set(living.map((a) => a.family));
   const genes = new Set(
     living.map((a) => [a.speed, a.sight, a.threshold, a.turn].join("/")),
@@ -29,7 +30,8 @@ export function summary(w: Frame, dead: Animal[]) {
     energy: mean(energy, living.length),
     life: mean(life / DAY, dead.length),
     starved,
-    old: dead.length - starved,
+    ...(w.ecology ? { captured } : {}),
+    old: dead.length - starved - captured,
     families: families.size,
     types: genes.size,
     birthRate: rate(last.births),
@@ -55,6 +57,7 @@ export function summaryHtml(w: Frame, dead: Animal[]) {
     s.starved +
     " · 壽終 " +
     s.old +
+    (w.ecology ? " · 遭捕食 " + s.captured : "") +
     "</p>"
   );
 }

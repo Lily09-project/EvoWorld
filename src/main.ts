@@ -97,7 +97,13 @@ let dead: Archive[] = [],
   waiting = false;
 const all = (i: number) => [...dead[i].since(), ...state.worlds[i].animals];
 const cause = (a: Animal) =>
-  !a.died ? "存活" : a.energy <= 0 ? "能量耗盡" : "壽終";
+  !a.died
+    ? "存活"
+    : a.captured
+      ? "遭捕食"
+      : a.energy <= 0
+        ? "能量耗盡"
+        : "壽終";
 let current: Animal | undefined;
 let lastSeen: Animal | undefined;
 let scrubbing = false;
@@ -338,6 +344,22 @@ function render() {
     ["今日出生", w.births],
     ["今日死亡", w.deaths],
   ];
+  const ecosystem = get("ecology-status");
+  ecosystem.hidden = !w.ecology;
+  if (w.ecology) {
+    const hunters = w.animals.filter((a) => a.species === "hunter").length;
+    const text =
+      "草食者 " +
+      (w.animals.length - hunters) +
+      " 隻 · 獵手 " +
+      hunters +
+      " 隻 · 累計捕食 " +
+      w.ecology.kills +
+      " 次 · 循環再生 " +
+      w.ecology.recycled +
+      " 株";
+    if (ecosystem.textContent !== text) ecosystem.textContent = text;
+  }
   const counters = get("stats").querySelectorAll("strong");
   if (counters.length)
     stats.forEach(([, n], i) => {
@@ -646,8 +668,11 @@ get("new").onclick = () => {
   modal(
     '<h2>建立新世界</h2><form id="setup"><label>棲地 <select id="habitat"><option value="grass">草原</option><option value="oasis">零散綠洲</option><option value="sparse">稀少資源</option></select></label><label><input type="checkbox" id="clone"> 相同基因型起步</label><label>世界種子<input required type="number" id="number" min="0" max="2147483647" value="' +
       Math.floor(Math.random() * 1e6) +
-      '"></label><label>初始生物數<input required type="number" id="count" min="1" max="500" value="120"></label><label>性狀突變率 (%)<input required type="number" id="mutation" min="0" max="100" value="8"></label><label><input id="brain" type="checkbox"> 神經控制器（實驗性）</label><button class="primary">開始演化</button></form>',
+      '"></label><label>初始生物數<input required type="number" id="count" min="1" max="500" value="120"></label><label>性狀突變率 (%)<input required type="number" id="mutation" min="0" max="100" value="8"></label><label>模擬模型 <select id="model"><option value="classic">經典單物種</option><option value="ecology">食物鏈 · 草食者與獵手</option></select></label><label><input id="brain" type="checkbox"> 神經控制器（實驗性）</label><button class="primary">開始演化</button></form>',
   );
+  input("model").onchange = () => {
+    input("count").min = input("model").value === "ecology" ? "2" : "1";
+  };
   get("setup").onsubmit = (e) => {
     e.preventDefault();
     reset({
@@ -658,8 +683,32 @@ get("new").onclick = () => {
       habitat: input("habitat").value as Config["habitat"],
       clone: input("clone").checked,
       brain: input("brain").checked,
+      ...(input("model").value === "ecology" ? { ecology: true } : {}),
     });
   };
+};
+const welcomeKey = "evoworld-start-seen";
+try {
+  get("start-here").hidden = localStorage.getItem(welcomeKey) === "yes";
+} catch {
+  get("start-here").hidden = false;
+}
+function dismissWelcome() {
+  get("start-here").hidden = true;
+  try {
+    localStorage.setItem(welcomeKey, "yes");
+  } catch {
+    /* Current page can continue. */
+  }
+}
+get("dismiss-start").onclick = dismissWelcome;
+get("pick-world").onclick = () => {
+  dismissWelcome();
+  get("new").click();
+};
+get("pick-tour").onclick = () => {
+  dismissWelcome();
+  get("tour").click();
 };
 get("help").onclick = () =>
   modal(

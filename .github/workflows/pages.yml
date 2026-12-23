@@ -38,6 +38,7 @@ jobs:
             pnpm exec playwright install --with-deps chromium
           fi
       - run: node scripts/smoke.mjs
+      - run: node scripts/ecology.mjs
       - name: Measure rendering and simulation
         if: github.event_name != 'pull_request'
         run: pnpm benchmark
