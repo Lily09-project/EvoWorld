@@ -28,6 +28,7 @@ try {
   ]) {
     const page = await browser.newPage({
       viewport: { width, height },
+      colorScheme: "light",
       isMobile: width < 500,
       hasTouch: width < 500,
     });
@@ -50,6 +51,18 @@ try {
     }
     await page.locator("#animal").waitFor();
     await capture();
+    await page.locator("#theme").click();
+    assert.equal(await page.locator("html.dark").count(), 1);
+    if (captures && name === "desktop")
+      await page.screenshot({
+        path: "docs/screenshots/dark.png",
+        animations: "disabled",
+      });
+    await page.reload();
+    await page.locator("#theme").waitFor();
+    assert.equal(await page.locator("html.dark").count(), 1);
+    await page.locator("#theme").click();
+    assert.equal(await page.locator("html.dark").count(), 0);
     await page.locator("#fork").click();
     await page.locator("canvas#B").waitFor();
     await page.locator('[data-speed="16"]').click();
@@ -112,6 +125,19 @@ try {
     await page.click("#history");
     await page.click('[data-slot="slot1"]');
     await page.getByText("已儲存至此裝置", { exact: true }).waitFor();
+    if (name === "desktop") {
+      for (const n of [2, 3]) {
+        await page.click("#history");
+        await page.click('[data-slot="slot' + n + '"]');
+        await page.click("#history");
+        await page.locator('[data-restore="slot' + n + '"]').waitFor();
+        page.once("dialog", (dialog) => dialog.dismiss());
+        await page.click('[data-slot="slot' + n + '"]');
+        assert(await page.locator("dialog[open]").isVisible());
+        await page.click('[data-restore="slot' + n + '"]');
+        await page.getByText("第 4000 步", { exact: true }).waitFor();
+      }
+    }
     await page.reload();
     await page.waitForSelector("#animal");
     await page.click("#history");

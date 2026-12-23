@@ -1,0 +1,77 @@
+#theme {
+  white-space: nowrap;
+  min-height: 36px;
+  padding: 5px 9px;
+  border: 1px solid currentColor;
+  border-radius: 9px;
+  cursor: pointer;
+  color: inherit;
+}
+:focus-visible {
+  outline: 3px solid #cd791e;
+  outline-offset: 2px;
+}
+@media print {
+  #theme {
+    display: none;
+  }
+}
+@media screen {
+  html.dark {
+    color-scheme: dark;
+    color: #e1efe5;
+    background: #10201e;
+    --stroke: #3c554b;
+    --ink: #a5e7bc;
+    --soft: #284c40;
+  }
+  .dark
+    :is(
+      header,
+      aside,
+      .controls,
+      .charts > div,
+      dialog,
+      .tool,
+      .zoom,
+      .extras button,
+      #period
+    ) {
+    background: #1a322c;
+    color: #e1efe5;
+  }
+  .dark
+    :is(
+      .tagline,
+      #seed,
+      h3,
+      small,
+      .row span,
+      .charts span,
+      .charts small,
+      footer
+    ) {
+    color: #b0cbbd;
+  }
+  .dark :is(.tabs, .speeds, #guide) {
+    background: #112621;
+  }
+  .dark :is(button:hover, button.on, .tabs button.on, .speeds button.on) {
+    background: #305d4b;
+    color: #e1ffea;
+  }
+  .dark button.primary {
+    background: #95dda9;
+    color: #112e20;
+  }
+  .dark .charts canvas {
+    background: #ecf4eb;
+    border-radius: 5px;
+  }
+  .dark .portrait {
+    background: radial-gradient(#345e4d, #26473e);
+  }
+  .dark #inspect .past {
+    color: #efc491;
+  }
+}

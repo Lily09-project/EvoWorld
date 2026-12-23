@@ -659,3 +659,116 @@ dialog input[type="number"] {
   border-radius: 8px;
   padding: 4px;
 }
+
+.view-options {
+  display: flex;
+  gap: 5px;
+  margin: 0 0 10px;
+}
+.view-options button {
+  color: var(--ink);
+  font-size: 13px;
+  border: 1px solid var(--stroke);
+  padding: 6px 11px;
+}
+.view-options [aria-expanded="true"],
+#fullscreen[aria-pressed="true"] {
+  background: var(--soft);
+}
+#fullscreen {
+  margin-left: auto;
+}
+.layout:has(aside[hidden]) {
+  grid-template-columns: minmax(0, 1fr);
+}
+.field,
+.controls,
+aside {
+  box-shadow: 0 4px 14px #1947370a;
+}
+:focus-visible {
+  outline: 3px solid #d99b30;
+  outline-offset: 1px;
+}
+.immersive header,
+.immersive .top {
+  display: none;
+}
+.immersive main {
+  width: 98%;
+  max-width: none;
+  padding-top: 8px;
+}
+.immersive .worlds,
+.immersive aside {
+  height: max(350px, calc(100dvh - 160px));
+}
+.immersive main:has(#playback[hidden]) .worlds {
+  height: max(350px, calc(100dvh - 68px));
+}
+@media (max-width: 980px) {
+  .extras {
+    order: 4;
+  }
+  #guide {
+    order: 1;
+  }
+  .immersive aside {
+    height: auto;
+  }
+  .immersive .worlds {
+    height: max(310px, calc(100dvh - 215px));
+  }
+}
+@media (max-width: 740px) {
+  .tagline {
+    display: none;
+  }
+  .actions button:not(#theme) {
+    font-size: 0;
+    padding: 6px;
+    gap: 0;
+  }
+  #theme {
+    font-size: 13px;
+    padding: 5px;
+  }
+  .view-options button {
+    flex: 1;
+    gap: 4px;
+    padding: 5px 2px;
+  }
+  .stats div {
+    padding: 0 2vw;
+  }
+}
+@media (max-width: 460px) {
+  .view-options button {
+    font-size: 12px;
+  }
+  .view-options svg {
+    width: 15px;
+  }
+}
+@media (max-width: 360px) {
+  .brand {
+    font-size: 18px;
+    gap: 4px;
+  }
+  .brand svg {
+    width: 26px;
+    height: 26px;
+  }
+  .actions button:not(#theme) {
+    padding: 4px;
+  }
+  .view-options svg {
+    display: none;
+  }
+  .controls button {
+    padding: 5px;
+  }
+  .stats div {
+    padding: 0 1vw;
+  }
+}

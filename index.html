@@ -11,7 +11,8 @@
       <div class="brand"><i data-lucide="sprout"></i>EvoWorld</div>
       <span class="tagline">人工生命演化模擬器</span>
       <div class="actions">
-        <button id="history"><i data-lucide="history"></i>歷史</button
+        <button id="theme" type="button">深色</button
+        ><button id="history"><i data-lucide="history"></i>歷史</button
         ><button id="save"><i data-lucide="download"></i>存檔</button
         ><button id="load"><i data-lucide="upload"></i>讀檔</button
         ><button id="help" aria-label="操作說明">
@@ -32,6 +33,20 @@
           <i data-lucide="git-fork"></i>分岔世界
         </button>
       </section>
+      <div class="view-options" role="group" aria-label="畫面配置">
+        <button aria-controls="playback" aria-expanded="true">
+          <i data-lucide="sliders-horizontal"></i>播放列
+        </button>
+        <button aria-controls="lab" aria-expanded="true">
+          <i data-lucide="flask-conical"></i>實驗室
+        </button>
+        <button aria-controls="details" aria-expanded="true">
+          <i data-lucide="panel-right"></i>觀察板
+        </button>
+        <button id="fullscreen" aria-pressed="false">
+          <i data-lucide="maximize"></i><span>全螢幕</span>
+        </button>
+      </div>
       <div class="layout">
         <div class="field">
           <div class="worlds">
@@ -51,16 +66,18 @@
             </button>
           </div>
           <div class="tool">
-            <button data-tool="pick" class="on">
+            <button data-tool="pick" aria-pressed="true" class="on">
               <i data-lucide="mouse-pointer-2"></i>觀察</button
-            ><button data-tool="feed"><i data-lucide="apple"></i>補食</button
-            ><button data-tool="clear"><i data-lucide="eraser"></i>枯萎</button
+            ><button data-tool="feed" aria-pressed="false">
+              <i data-lucide="apple"></i>補食</button
+            ><button data-tool="clear" aria-pressed="false">
+              <i data-lucide="eraser"></i>枯萎</button
             ><button id="rain">
               <i data-lucide="sun"></i><span>乾旱</span>
             </button>
           </div>
         </div>
-        <aside>
+        <aside id="details" aria-label="觀察板">
           <div class="tabs">
             <button data-tab="animal" class="on">個體</button
             ><button data-tab="family">家族</button
@@ -69,7 +86,7 @@
           <div id="inspect"></div>
         </aside>
       </div>
-      <section class="controls">
+      <section id="playback" class="controls" aria-label="播放列">
         <button class="primary" id="play" aria-label="播放或暫停"></button
         ><button id="step" aria-label="單步">
           <i data-lucide="step-forward"></i>
@@ -93,7 +110,7 @@
           <i data-lucide="rotate-ccw"></i>重開
         </button>
       </section>
-      <nav class="extras" aria-label="實驗室">
+      <nav id="lab" class="extras" aria-label="實驗室">
         <button id="tour">導覽實驗</button><button id="switch">查看 B 島</button
         ><button id="stop">停止再生</button><button id="data">數據表</button
         ><button id="png">匯出圖卡</button><button id="events">事件 JSON</button

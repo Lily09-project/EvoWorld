@@ -1,11 +1,17 @@
 import { chart, exportCard } from "./charts.ts";
 import { chance, forkRain, summaryHtml } from "./analysis.ts";
 import "./style.css";
+import "./theme";
+import "./view";
 import { localWorld, showSlots } from "./storage.ts";
 import {
   createIcons,
   createElement,
   Sprout,
+  Maximize,
+  PanelRight,
+  SlidersHorizontal,
+  FlaskConical,
   History,
   Download,
   Upload,
@@ -47,6 +53,10 @@ const buttons = (selector: string) =>
 createIcons({
   icons: {
     Sprout,
+    Maximize,
+    PanelRight,
+    SlidersHorizontal,
+    FlaskConical,
     History,
     Download,
     Upload,
@@ -186,9 +196,11 @@ function inspector() {
   const w = world();
   const a = current ?? lastSeen;
   const box = get("inspect");
-  buttons("[data-tab]").forEach((btn) =>
-    btn.classList.toggle("on", btn.dataset.tab === tab),
-  );
+  buttons("[data-tab]").forEach((btn) => {
+    const active = btn.dataset.tab === tab;
+    btn.classList.toggle("on", active);
+    btn.setAttribute("aria-pressed", String(active));
+  });
   const relatives = w.animals.filter((b) => b.family === a?.family);
   if (tab === "events") {
     box.innerHTML =
@@ -377,9 +389,11 @@ function render() {
     get("play").replaceChildren(createElement(state.speed ? Pause : Play));
     get("play").dataset.running = playing;
   }
-  buttons("[data-speed]").forEach((b) =>
-    b.classList.toggle("on", Number(b.dataset.speed) === rate),
-  );
+  buttons("[data-speed]").forEach((b) => {
+    const active = Number(b.dataset.speed) === rate;
+    b.classList.toggle("on", active);
+    b.setAttribute("aria-pressed", String(active));
+  });
   inspector();
   if (!state.speed || reduced.matches) paint();
   if (!state.speed || performance.now() - lastChart > 350) {
@@ -520,9 +534,11 @@ buttons("[data-tool]").forEach(
   (b) =>
     (b.onclick = () => {
       tool = b.dataset.tool!;
-      buttons("[data-tool]").forEach((el) =>
-        el.classList.toggle("on", el === b),
-      );
+      buttons("[data-tool]").forEach((el) => {
+        const active = el === b;
+        el.classList.toggle("on", active);
+        el.setAttribute("aria-pressed", String(active));
+      });
       paint();
     }),
 );
@@ -752,6 +768,10 @@ input("scrub").onchange = () => {
 document.onkeydown = (e) => {
   if (
     dialog.open ||
+    e.altKey ||
+    e.metaKey ||
+    e.ctrlKey ||
+    e.isComposing ||
     !state ||
     e.target instanceof HTMLInputElement ||
     e.target instanceof HTMLSelectElement
