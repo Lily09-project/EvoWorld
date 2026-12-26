@@ -253,7 +253,9 @@ export function openInsights(state: Input, dead: Archive[], host: HTMLElement) {
       return (
         "<h3>" +
         title +
-        '</h3><div class="in-scroll"><table><thead>' +
+        '</h3><div class="in-scroll" tabindex="0" role="region" aria-label="' +
+        title +
+        '"><table><thead>' +
         tr(headers, "th") +
         "</thead><tbody>" +
         rows.join("") +
