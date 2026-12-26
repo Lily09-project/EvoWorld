@@ -32,6 +32,8 @@ const verdicts = {
   unclear: "看不出差別",
   few: `種子不足 ${enough} 個，不判讀`,
 };
+const groupNames = { shorter: "變短", longer: "變久", same: "相同" };
+type Group = keyof typeof groupNames;
 const names = (list: Entry[]) => list.map((t) => armLabels[t.arm]).join("、");
 
 function headline(table: Table, ticks: number) {
@@ -126,6 +128,7 @@ export function comparePanel(
   let saved: Row[] = [],
     own: Row[] = [],
     chosen: Arm | undefined,
+    group: Group = "shorter",
     workers: Worker[] = [];
 
   function draw() {
@@ -195,7 +198,7 @@ export function comparePanel(
        `<tr><th scope="row">${label}</th><td>${show(perSeed(base, read), digits)}</td><td>${show(perSeed(mine, read), digits)}</td></tr>`,
    )
    .join("")}</tbody></table>
- ${seedList(mine, base)}`;
+ <div id="soSeeds"></div>`;
     const line = (list: Row[]) => survival(list, ticks);
     lineChart(box.querySelector("#soCurve")!, {
       label: "維持共存的種子比例",
@@ -208,15 +211,23 @@ export function comparePanel(
         { name: armLabels[arm], color: "--so-arm", values: line(mine) },
       ],
     });
-    box.querySelectorAll<HTMLButtonElement>("[data-seed]").forEach((b) => {
-      b.onclick = () =>
+    const seeds = box.querySelector<HTMLElement>("#soSeeds")!;
+    seeds.innerHTML = seedList(t, mine, ticks);
+    seeds.onclick = (e) => {
+      const b = (e.target as HTMLElement).closest("button");
+      if (b?.dataset.group) {
+        group = b.dataset.group as Group;
+        seeds.innerHTML = seedList(t, mine, ticks);
+        seeds.querySelector<HTMLElement>(`[data-group="${group}"]`)!.focus();
+      }
+      if (b?.dataset.seed)
         open({
           seed: Number(b.dataset.seed),
           habitat: habitat.value as Habitat,
           ticks,
           enabled: enabledBy(arm),
         });
-    });
+    };
   }
   function lossText(mine: Row[], base: Row[], species: Species) {
     const s = lossSummary(mine, species),
@@ -234,18 +245,37 @@ export function comparePanel(
       .join("、");
     return `<p><strong>${name}</strong>：${s.runs} 個種子中有 ${s.count} 個消失（原始行為 ${before} 個），時間中位數第 ${one(s.middle)} 天。消失前十天平均剩 ${one(s.start)} 隻，之後平均只出生 ${one(s.births)} 隻，其中 ${s.childless} 個種子完全沒有出生。這段期間的死因：${causes}。</p>`;
   }
-  function seedList(mine: Row[], base: Row[]) {
-    const lost = mine
-      .filter((r) => r.losses.length)
-      .sort((a, b) => together(a)! - together(b)!);
-    if (!lost.length) return "";
-    const other = new Map(base.map((r) => [r.seed, together(r)]));
-    return `<details><summary>逐一查看 ${lost.length} 個失去物種的種子</summary><ul class="so-seeds">${lost
-      .map((r) => {
-        const before = other.get(r.seed);
-        return `<li><span>種子 ${r.seed} · 第 ${one(together(r)! / DAY)} 天 · ${r.outcome}<small>原始行為：${before == null ? "無資料" : before === r.ticks ? "共存到最後" : "第 " + one(before / DAY) + " 天"}</small></span><button type="button" data-seed="${r.seed}">重播這一場</button></li>`;
-      })
-      .join("")}</ul></details>`;
+  // The seeds behind the counts, so a difference can be traced to its runs.
+  function seedList(t: Entry, mine: Row[], ticks: number) {
+    if (!t.pairs.length) return "";
+    const groups = {
+      shorter: t.pairs.filter((p) => p.diff < 0),
+      longer: t.pairs.filter((p) => p.diff > 0),
+      same: t.pairs.filter((p) => !p.diff),
+    };
+    if (!groups[group].length)
+      group = groups.shorter.length
+        ? "shorter"
+        : groups.longer.length
+          ? "longer"
+          : "same";
+    const rows = new Map(mine.map((r) => [r.seed, r]));
+    const when = (tick: number) =>
+      tick === ticks ? "共存到最後" : `第 ${one(tick / DAY)} 天失去物種`;
+    return `<h4>追查差異來自哪些種子</h4><div class="tabs so-groups">${(
+      Object.keys(groups) as Group[]
+    )
+      .map(
+        (k) =>
+          `<button type="button" data-group="${k}" class="${k === group ? "on" : ""}" aria-pressed="${k === group}"${groups[k].length ? "" : " disabled"}>${groupNames[k]} ${groups[k].length}</button>`,
+      )
+      .join("")}</div><ul class="so-seeds">${groups[group]
+      .sort((a, b) => Math.abs(b.diff) - Math.abs(a.diff) || a.seed - b.seed)
+      .map(
+        (p) =>
+          `<li><span>種子 ${p.seed} · ${p.diff ? `相差 ${signed(p.diff)} 天` : "沒有差別"} · ${rows.get(p.seed)!.outcome}<small>${armLabels[t.arm]}：${when(p.b)}　原始行為：${when(p.a)}</small></span><button type="button" data-seed="${p.seed}">追查這一場</button></li>`,
+      )
+      .join("")}</ul>`;
   }
 
   function finish(message: string) {

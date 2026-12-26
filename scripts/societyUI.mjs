@@ -10,6 +10,13 @@ import {
   survival,
   together,
 } from "../src/societyStudy.ts";
+import { experiment } from "../src/society.ts";
+import {
+  census,
+  families,
+  firstDifference,
+  follow,
+} from "../src/societyTrace.ts";
 const server = process.argv[2]
   ? null
   : await preview({
@@ -106,11 +113,40 @@ async function saved(width) {
   const share = Math.round(survival(mine, file.steps)[30] * 100) + "%";
   const tip = await page.locator("#soCurve .lc-tip").innerText();
   assert(tip.includes("第 30 天") && tip.includes(share + " 避敵衝刺"), tip);
-  await page.locator("#soDetail summary").click();
-  const target = page.locator("#soDetail [data-seed]").first();
-  const seed = Number(await target.getAttribute("data-seed"));
+  // The seeds listed under a count are the seeds that were counted.
+  const table = compare(file.rows.filter((r) => r.habitat === "sparse")).find(
+    (t) => t.arm === "evade",
+  );
+  const listed = (group) =>
+    page
+      .click(`[data-group="${group}"]`)
+      .then(() =>
+        page
+          .locator("#soSeeds [data-seed]")
+          .evaluateAll((l) => l.map((b) => Number(b.dataset.seed))),
+      );
+  const seeds = (test) =>
+    table.pairs
+      .filter((p) => test(p.diff))
+      .map((p) => p.seed)
+      .sort((a, b) => a - b);
+  const sorted = (l) => [...l].sort((a, b) => a - b);
+  assert.deepEqual(
+    sorted(await listed("same")),
+    seeds((d) => d === 0),
+  );
+  const shorter = await listed("shorter");
+  assert.deepEqual(
+    sorted(shorter),
+    seeds((d) => d < 0),
+  );
+  const target = page.locator("#soSeeds [data-seed]").first();
+  const seed = shorter[0];
   const row = mine.find((r) => r.seed === seed);
-  assert.equal(together(row), Math.min(...mine.map(together)));
+  assert.equal(
+    table.pairs.find((p) => p.seed === seed).diff,
+    Math.min(...table.pairs.map((p) => p.diff)),
+  );
   await target.click();
   await page.waitForSelector("#societyOutput table", { timeout: 60000 });
   const story = await page.locator(".so-loss").last().innerText();
@@ -121,9 +157,113 @@ async function saved(width) {
   );
   assert(story.includes("#" + loss.last.id + "（家系"), story);
   await fits(page);
+  await trace(page, seed, loss.last.id);
   assert.deepEqual(errors, []);
   await page.close();
   console.log(width, "saved results passed");
+}
+// Every width checks the same run, and computing it here blocks the other pages.
+const known = new Map();
+function once(key, compute) {
+  if (!known.has(key)) known.set(key, compute());
+  return known.get(key);
+}
+// From the difference to a family, one animal and its events.
+async function trace(page, seed, last) {
+  const options = { seed, habitat: "sparse", ticks: file.steps };
+  const evade = { ...options, enabled: ["evade"] };
+  const [before, after] = once("runs" + seed, () =>
+    [{ ...options, enabled: [] }, evade].map((o) => {
+      const model = experiment(o);
+      while (model.w.tick < o.ticks && model.advance()) {}
+      return census(model);
+    }),
+  );
+  const words = async (selector) =>
+    (await page.locator(selector).innerText()).replace(/\s+/g, " ");
+  const first = firstDifference(before, after);
+  assert((await words("#soTrace")).includes(`第 ${first.tick} 步`));
+  const minus = (n, digits) =>
+    (n > 0 ? "+" : n < 0 ? "−" : "") + Math.abs(n).toFixed(digits);
+  for (const species of ["hunter", "grazer"])
+    for (const [measure, digits] of [
+      ["births", 0],
+      ["lived", 1],
+      ["alive", 0],
+    ]) {
+      await page.selectOption("#soSpecies", species);
+      await page.selectOption("#soMeasure", measure);
+      const t = families(before, after, species, measure);
+      const lines = await page
+        .locator(".so-families tbody tr")
+        .evaluateAll((l) => l.map((r) => r.innerText.trim().split(/\s+/)));
+      const top = t.rows.filter((r) => r.diff).slice(0, 8);
+      const cells = (r) => [
+        r.before.toFixed(digits),
+        r.after.toFixed(digits),
+        minus(r.diff, digits),
+      ];
+      top.forEach((r, i) =>
+        assert.deepEqual(lines[i], ["#" + r.id, ...cells(r)]),
+      );
+      assert.deepEqual(lines.at(-1), ["全部", ...cells(t)]);
+    }
+  await page.selectOption("#soSpecies", "hunter");
+  await page.selectOption("#soMeasure", "births");
+  const family = families(before, after, "hunter", "births").rows[0].id;
+  assert.equal(await page.inputValue("#soOther"), String(family));
+  const ids = (list) =>
+    list.people.filter((p) => p.family === family).map((p) => p.id);
+  const drawn = (side) =>
+    page
+      .locator(`.so-row[data-side="${side}"]`)
+      .evaluateAll((l) => l.map((b) => Number(b.dataset.person)));
+  assert.deepEqual(await drawn(0), ids(before));
+  assert.deepEqual(await drawn(1), ids(after));
+  const alive = async (id) => {
+    await page.locator("#soEnergy polyline").waitFor({ timeout: 60000 });
+    assert((await words("#soLife h3")).startsWith(`#${id} ·`));
+    const life = once(seed + "#" + id, () => follow(evade, id));
+    const major = life.moments.filter((m) =>
+      ["born", "child", "kill", "died"].includes(m.kind),
+    );
+    assert.equal(await page.locator(".so-moments li").count(), major.length);
+    assert((await words("#soStory")).includes("核對相符"));
+    await fits(page);
+    return life;
+  };
+  // The last hunter, then its prey through the event list.
+  await page.locator(`[data-last="${last}"]`).click();
+  const life = await alive(last);
+  const extra = page.locator(".so-all input");
+  if (await extra.count()) {
+    await extra.check();
+    assert.equal(
+      await page.locator(".so-moments li").count(),
+      life.moments.length,
+    );
+    await extra.uncheck();
+  }
+  const prey = life.moments.find((m) => m.kind === "kill")?.others[0];
+  if (prey) {
+    await page.locator(`.so-moments [data-person="${prey}"]`).first().click();
+    await page.waitForFunction(
+      (id) =>
+        document
+          .querySelector("#soLife h3")
+          .textContent.startsWith(`#${id} ·`) &&
+        document.querySelector("#soEnergy polyline"),
+      prey,
+    );
+    assert(
+      (await words("#soLife")).includes(
+        `遭 #${after.people[prey - 1].by} 捕食`,
+      ),
+    );
+    assert.equal(await page.inputValue("#soSpecies"), "grazer");
+  }
+  const lines = (await download(page, "#soPeople")).trim().split("\n");
+  assert.equal(lines.length, 1 + before.people.length + after.people.length);
 }
 // Own seeds: the same numbers as the command line, and a clean stop.
 async function own() {

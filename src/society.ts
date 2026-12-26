@@ -7,6 +7,7 @@ import {
   type Animal,
   type World,
   type StepObserver,
+  type ledger,
 } from "./engine.ts";
 import { balance, spend } from "./ecology.ts";
 import { clearPath, zone } from "./terrain.ts";
@@ -69,7 +70,16 @@ export function neighbors(w: World) {
     );
   };
 }
-export function experiment(options: Trial, count = 120) {
+// Follows one animal. Watching never changes the run.
+export type Watch = {
+  id: number;
+  trace: ReturnType<typeof ledger>;
+  paid(kind: Policy, used: number): void;
+  shared(change: number): void;
+  fled(): void;
+  acted(kind: Policy, others: number[]): void;
+};
+export function experiment(options: Trial, count = 120, watch?: Watch) {
   const active = new Set(options.enabled);
   const w = create({
     ...defaults,
@@ -82,6 +92,7 @@ export function experiment(options: Trial, count = 120) {
     habitat: options.habitat,
   });
   const events: Entry[] = [];
+  const captures: [tick: number, hunter: number, prey: number][] = [];
   const costs = {
     forage: 0,
     evade: 0,
@@ -107,11 +118,17 @@ export function experiment(options: Trial, count = 120) {
       after: animals.map((a) => a.energy),
     });
     if (events.length > 120) events.shift();
+    if (watch && animals.some((a) => a.id === watch.id))
+      watch.acted(
+        kind,
+        animals.filter((a) => a.id !== watch.id).map((a) => a.id),
+      );
   };
   const pay = (kind: Policy, a: Animal, amount: number) => {
     const used = Math.min(amount, a.energy);
     spend(w, a, used);
     costs[kind] += used;
+    if (a.id === watch?.id) watch.paid(kind, used);
     return used;
   };
   let offers: { a: Animal; targets: Animal[] }[] = [];
@@ -119,6 +136,10 @@ export function experiment(options: Trial, count = 120) {
     escape(a, cost) {
       flee.add(a.id);
       escapeEnergy += cost;
+      if (a.id === watch?.id) watch.fled();
+    },
+    capture(hunter, prey) {
+      captures.push([w.tick, hunter.id, prey.id]);
     },
     forage(_, d) {
       path += d;
@@ -218,7 +239,7 @@ export function experiment(options: Trial, count = 120) {
     if (active.size) w.animals.sort((a, b) => a.id - b.id);
     flee.clear();
     offers = [];
-    step(w, undefined, observer);
+    step(w, watch?.trace, observer);
     // Only surviving individuals settle the offers made before movement.
     const received = new Set<number>();
     for (const { a, targets } of offers as { a: Animal; targets: Animal[] }[]) {
@@ -234,6 +255,8 @@ export function experiment(options: Trial, count = 120) {
         a.energy--;
         b.energy++;
         shared++;
+        if (a.id === watch?.id) watch.shared(-1);
+        if (b.id === watch?.id) watch.shared(1);
       }
       pay("share", a, 0.1);
       record("share", before, participants);
@@ -303,7 +326,7 @@ export function experiment(options: Trial, count = 120) {
       events,
     };
   }
-  return { w, advance, result };
+  return { w, advance, result, captures };
 }
 export function run(options: Trial) {
   const model = experiment(options);
