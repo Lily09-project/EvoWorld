@@ -8,28 +8,26 @@
 
 **[在瀏覽器直接試玩](https://lily09-project.github.io/EvoWorld/)**　·　[3 分鐘 Demo 路線](#3-分鐘-demo-路線)　·　[30 組乾旱實驗](reports/drought.csv)　·　[測試與發布](https://github.com/Lily09-project/EvoWorld/actions/workflows/pages.yml)
 
-> **v1.7.0**　批次研究室支援雨量與突變率的雙因子比較，可選擇在本機保存進度並從中斷處續跑。另開群體實驗，觀察覓食、避敵、遷徙、群聚、分享與防衛造成的差異。
+> **v1.8.0**　群體實驗可從策略差異一路追到家族與每隻個體的一生，並分析物種為什麼消失。重新整理不再蓋掉舊進度。手機可捲過地圖並用雙指縮放。[完整更新](CHANGELOG.md)
 >
 > [驗收範圍](docs/ACCEPTANCE.md) · [效能](docs/PERFORMANCE.md) · [後續清單](PLAN.md)
-
-> **原有功能**　從主畫面開啟「批次研究室」，讓相同種子經歷不同降雨量。可編輯起始環境、取消續跑、檢視世代與事件、核對成對差異並匯出結果。
->
-> [批次研究室](docs/EXPERIMENTS.md) · [編輯世界與適應性](docs/ADAPTATION.md) · [實驗助理](docs/ASSISTANT.md)
-
-> **v1.3.0**　[開啟正式站](https://lily09-project.github.io/EvoWorld/) · 觀察 #121 如何轉向與加速，再從家族樹比較親代 #6 的網路參數。 [使用與限制](docs/BRAIN.md)
-
-> **v1.2.0**　新世界可選季節生態。執行「季節實驗」，觀察陸橋開放後，哪些生物能在對岸定居。[實驗方法與結果](docs/ENVIRONMENT.md) · [實際畫面](docs/screenshots/season-world.png)
-
-> **v1.1.1**　新增互動家族樹、能量明細與雙島統計。 [看操作與實圖](docs/INSIGHTS.md) · [看三輪對照](docs/PERFORMANCE.md)
-
-> [!NOTE]
-> v1.1.1 提供三種棲地、家族生死紀錄與雙島實驗。[查看三組配對研究](docs/experiments/1.0.0/report.md)。建立新世界可選經典單物種、食物鏈或季節生態。草食者取食、獵手追逐，土壤能量再生植物。[食物鏈百日測試](docs/experiments/1.1.0/report.md)。進度保存在本機。跨裝置請下載 JSON 存檔。
 
 | 桌機 · 觀察個體與族群 | 手機 · 地圖及時間控制 |
 | --- | --- |
 | ![翡翠島與右側的性狀面板](docs/screenshots/desktop.png) | ![手機直向模擬畫面](docs/screenshots/mobile.png) |
 
 兩張圖皆由種子 2048 的初始世界擷取。
+
+| 功能 | 可以做什麼 | 方法與限制 |
+| --- | --- | --- |
+| 新世界 | 選三種棲地，以及經典單物種、食物鏈或季節生態 | [食物鏈百日測試](docs/experiments/1.1.0/report.md) · [季節生態](docs/ENVIRONMENT.md) |
+| 分岔世界 | 從同一刻複製整座島，只改一個條件再比較 | [三組配對研究](docs/experiments/1.0.0/report.md) |
+| 家族樹與統計分析 | 查親代、子代與能量收支，比較兩座島 | [操作與實圖](docs/INSIGHTS.md) |
+| 神經實驗 | 看一隻生物的網路如何決定轉向與加速 | [使用與限制](docs/BRAIN.md) |
+| 批次研究室 | 用多個種子比較雨量與突變率，可中斷續跑並匯出 | [批次研究室](docs/EXPERIMENTS.md) · [編輯世界](docs/ADAPTATION.md) · [實驗助理](docs/ASSISTANT.md) |
+| 群體實驗 | 比較覓食、避敵、遷徙、群聚、分享與防衛，追查差異從哪隻個體開始 | [群體實驗](docs/SOCIETY.md) |
+
+進度只保存在本機。跨裝置請下載 JSON 存檔。
 
 ## 目錄
 

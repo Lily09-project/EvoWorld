@@ -1,9 +1,8 @@
 import { chromium } from "playwright";
 import { preview } from "vite";
-import { DAY } from "../src/engine.ts";
-import { fresh } from "../src/session.ts";
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
+import { screens, show } from "./screens.mjs";
 
 // Runs the full accessibility rules on every panel in both themes, then text contrast with controls hovered.
 const server = process.argv[2]
@@ -17,22 +16,6 @@ const browser = await chromium.launch({
   channel:
     process.platform === "win32" ? "chrome" : process.env.BROWSER_CHANNEL,
 });
-const panels = [
-  "",
-  "insights",
-  "tree",
-  "studio",
-  "society",
-  "data",
-  "help",
-  "new",
-  "history",
-  "fork",
-  "tour",
-  "ending",
-  "society-pair",
-  "society-life",
-];
 const problems = new Map();
 async function scan(page, label, runOnly) {
   const found = await page.evaluate(async (runOnly) => {
@@ -72,42 +55,8 @@ async function check(panel, colorScheme, width) {
   });
   try {
     const page = await context.newPage();
-    await page.goto(url);
-    await page.waitForSelector("#animal");
-    if (panel === "ending") {
-      // Food stops growing at the start, so nobody is left on day 60.
-      const log = {
-        ...fresh(),
-        tick: 60 * DAY,
-        commands: [{ side: 0, tick: 0, kind: "rain", value: 0, x: 0, y: 0 }],
-      };
-      await page.setInputFiles("#file", {
-        name: "extinct.json",
-        mimeType: "application/json",
-        buffer: Buffer.from(JSON.stringify(log)),
-      });
-      await page.locator("#ending").waitFor();
-    } else if (panel.startsWith("society-")) {
-      await page.click("#society");
-      await page.click('[data-view="pair"]');
-      await page.click("#runSociety");
-      await page.locator("#soFamilies table").waitFor();
-      if (panel === "society-life") {
-        await page.locator(".so-row").first().click();
-        await page.locator("#soEnergy polyline").waitFor();
-      }
-    } else if (panel) {
-      await page.click("#" + panel);
-      if (panel === "society") await page.locator("#soDetail").waitFor();
-      await page.waitForSelector(
-        panel === "fork" ? "#B" : panel === "tour" ? "#guide" : "dialog[open]",
-      );
-      await page.waitForTimeout(500);
-    }
+    await show(page, url, panel);
     await page.addStyleTag({ content: "*{transition:none!important}" });
-    await page.evaluate(() =>
-      document.querySelectorAll("details").forEach((d) => (d.open = true)),
-    );
     await page.addScriptTag({ path: axe });
     const label = [panel || "home", colorScheme, width].join("/");
     await scan(page, label);
@@ -118,7 +67,7 @@ async function check(panel, colorScheme, width) {
   }
 }
 try {
-  const jobs = panels.flatMap((panel) =>
+  const jobs = screens.flatMap((panel) =>
     ["light", "dark"].flatMap((scheme) =>
       [390, 1280].map((width) => [panel, scheme, width]),
     ),
