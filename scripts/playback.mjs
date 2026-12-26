@@ -35,8 +35,8 @@ const tick = async (page) =>
 try {
   {
     const page = await open();
-    // The introduction leaves as soon as someone uses the island.
-    assert(await page.locator("#start-here").isVisible());
+    // The introduction appears once the saved worlds are read, and leaves as soon as someone uses the island.
+    await page.locator("#start-here").waitFor();
     await page.locator('[data-speed="16"]').click();
     assert(!(await page.locator("#start-here").isVisible()));
     await running(page, true);
