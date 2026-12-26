@@ -9,7 +9,8 @@ const url =
   process.argv[2] ??
   "http://127.0.0.1:" + server.httpServer.address().port + "/";
 const browser = await chromium.launch({
-  channel: process.platform === "win32" ? "chrome" : undefined,
+  channel:
+    process.platform === "win32" ? "chrome" : process.env.BROWSER_CHANNEL,
 });
 const errors = [];
 const tick = async (page) =>
