@@ -40,6 +40,10 @@ async function open(webgl) {
       return gl;
     };
   }, webgl);
+  // The detailed island replaces the rough one after a few seconds, at a different time on each page.
+  await page.route(/sceneryWorker/, (r) =>
+    r.fulfill({ contentType: "text/javascript", body: "" }),
+  );
   await page.goto(url);
   await page.waitForSelector("#animal");
   return page;
