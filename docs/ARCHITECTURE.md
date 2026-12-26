@@ -14,7 +14,7 @@
 
 ## 1.0.4
 
-scheduler.ts 負責動畫啟停。gestures.ts 計算雙指縮放後的視野，ending.ts 由逐日紀錄與死亡個體整理結局摘要。archive.ts 透過 WeakMap 維護各世界的歷史，Worker 僅傳送新增資料，主畫面按需讀取家族。複製世界時共用已滿區塊，未滿區塊另複製。JSON 仍只儲存種子與命令，不依賴內部記憶體格式。
+scheduler.ts 負責動畫啟停。gestures.ts 計算雙指縮放後的視野，ending.ts 由逐日紀錄與死亡個體整理結局摘要。extinction.ts 整理各物種的出生、死因與消失前十天，societyStudy.ts 負責多種子配對與判讀，網頁與 scripts/society.ts 共用。archive.ts 透過 WeakMap 維護各世界的歷史，Worker 僅傳送新增資料，主畫面按需讀取家族。複製世界時共用已滿區塊，未滿區塊另複製。JSON 仍只儲存種子與命令，不依賴內部記憶體格式。
 
 ## v1.1.1
 

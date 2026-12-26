@@ -1,5 +1,15 @@
 # EvoWorld — 驗收規格
 
+## 長期生態實驗與策略比較
+
+2026-12-26 Windows、Chrome。75 項 Node 測試與原有瀏覽器操作通過。
+
+- 720 場、每場 10,000 步的逐場結果存於 [society50.json](experiments/society50.json)，摘要見 [報告](experiments/society50.md)。測試抽三場重算，除能量誤差外逐欄相同。
+- 滅絕紀錄以逐步計數核對：消失的步數、每日隻數、最後一隻的死因，以及十天前隻數加出生等於死亡數。
+- [畫面檢查](../scripts/societyUI.mjs) 核對三種環境的表格與資料檔一致、重播單一種子、自己的種子與命令列逐欄相同、中途停止只留完整種子，以及資料檔載入失敗時仍可重算。寬度 320、375、1440 無橫向捲動。
+
+畫面見 [1280](screenshots/society-1280.png)、[375 深色](screenshots/society-375-dark.png)。實體手機尚未測試。
+
 ## 手機操作與播放控制
 
 2026-12-26 Windows、Chrome。68 項 Node 測試與原有瀏覽器操作通過。
