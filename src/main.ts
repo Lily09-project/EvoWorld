@@ -48,6 +48,7 @@ import { clamp, cost, DAY, defaults } from "./engine.ts";
 import type { Animal, Config } from "./engine.ts";
 import type { Frame, Log } from "./session.ts";
 import { creature, draw, onScenery, unit } from "./art.ts";
+import { pinch, whole, type Grip, type Point } from "./gestures.ts";
 
 const get = (id: string) => document.getElementById(id)!;
 const canvas = (id: string) => get(id) as HTMLCanvasElement;
@@ -130,7 +131,7 @@ const cause = (a: Animal) =>
 let current: Animal | undefined;
 let lastSeen: Animal | undefined;
 let scrubbing = false;
-const view = { x: 80, y: 50, z: 1 };
+const view = { ...whole };
 const pointers: (number[] | null)[] = [null, null];
 const world = () => state.worlds[side];
 let timeout = 0;
@@ -140,7 +141,7 @@ function tip(text: string) {
   timeout = window.setTimeout(() => (get("tip").textContent = ""), 3600);
 }
 function fit() {
-  Object.assign(view, { x: 80, y: 50, z: 1 });
+  Object.assign(view, whole);
   following = false;
 }
 function focus(id: number) {
@@ -185,6 +186,7 @@ get("png").onclick = () => {
   paint();
   exportCard(state, range);
 };
+const fieldBox = document.querySelector<HTMLElement>(".worlds")!;
 const reduced = window.matchMedia("(prefers-reduced-motion: reduce)");
 let received = 0,
   lastPanel = 0;
@@ -201,6 +203,8 @@ function paint() {
     view.x = current.x;
     view.y = current.y;
   }
+  // At full view one finger scrolls the page. Zoomed in, it moves the map.
+  fieldBox.classList.toggle("zoomed", view.z > 1 && tool === "pick");
   state.worlds.forEach((w, i) =>
     draw(
       canvas(i ? "B" : "A"),
@@ -766,6 +770,7 @@ worker.onerror = () => {
 };
 function zoom(factor: number) {
   view.z = clamp(view.z * factor, 1, 7);
+  if (view.z === 1 && !following) Object.assign(view, whole);
   paint();
 }
 for (const [i, c] of [canvas("A"), canvas("B")].entries()) {
@@ -777,13 +782,35 @@ for (const [i, c] of [canvas("A"), canvas("B")].entries()) {
       view.y + (e.clientY - rect.top - rect.height / 2) / u,
     ];
   }
-  let start: number[] | null = null;
+  let start: number[] | null = null,
+    grip: Grip | null = null;
+  const fingers = new Map<number, Point>();
+  const pair = () => [...fingers.values()] as unknown as Grip["points"];
   c.onpointerdown = (e) => {
     choose(i);
-    start = [e.clientX, e.clientY, view.x, view.y];
     c.setPointerCapture(e.pointerId);
+    fingers.set(e.pointerId, [e.clientX, e.clientY]);
+    start =
+      fingers.size === 1 ? [e.clientX, e.clientY, view.x, view.y] : null;
+    grip =
+      fingers.size === 2 ? { view: { ...view }, points: pair() } : null;
+    if (grip) following = false;
   };
   c.onpointermove = (e) => {
+    if (fingers.has(e.pointerId))
+      fingers.set(e.pointerId, [e.clientX, e.clientY]);
+    if (grip) {
+      const rect = c.getBoundingClientRect();
+      Object.assign(
+        view,
+        pinch(grip, pair(), unit(c, whole), [
+          rect.left + rect.width / 2,
+          rect.top + rect.height / 2,
+        ]),
+      );
+      paint();
+      return;
+    }
     pointers[i] = position(e);
     if (
       start &&
@@ -797,8 +824,9 @@ for (const [i, c] of [canvas("A"), canvas("B")].entries()) {
     paint();
   };
   c.onpointerup = (e) => {
+    // The finger left over from a pinch must not select or edit anything.
     const from = start;
-    start = null;
+    release(e);
     if (!from) return;
     const [x, y] = position(e);
     if (tool !== "pick") {
@@ -820,9 +848,23 @@ for (const [i, c] of [canvas("A"), canvas("B")].entries()) {
     pointers[i] = null;
     paint();
   };
-  c.onpointercancel = () => {
-    start = null;
+  c.onpointercancel = (e) => {
+    release(e);
+    pointers[i] = null;
   };
+  function release(e: PointerEvent) {
+    fingers.delete(e.pointerId);
+    start = grip = null;
+  }
+  // Keeps the browser from scrolling the page while two fingers are down.
+  for (const type of ["touchstart", "touchmove"] as const)
+    c.addEventListener(
+      type,
+      (e) => {
+        if (e.touches.length > 1 && e.cancelable) e.preventDefault();
+      },
+      { passive: false },
+    );
   c.onwheel = (e) => {
     e.preventDefault();
     zoom(e.deltaY < 0 ? 1.2 : 1 / 1.2);
@@ -1028,7 +1070,7 @@ get("pick-tour").onclick = () => {
 };
 get("help").onclick = () =>
   modal(
-    "<h2>觀察你的第一座島</h2><p>點擊生物查看能量，白圈是感知範圍。金色小果實提供 18 能量。拖曳移動，滾輪縮放。</p><p>分岔時若 A 島正常降雨，B 島改為乾旱。若 A 島已乾旱或停止再生，B 島恢復正常。點一座島切換觀察，補食與枯萎工具可改變局部資源。</p><p>時間軸可回到過去，原進度保留在歷史。離開網頁前請下載存檔。</p><p>空白鍵 暫停／播放　. 單步　F 跟隨　← → 選擇生物</p>",
+    "<h2>觀察你的第一座島</h2><p>點擊生物查看能量，白圈是感知範圍。金色小果實提供 18 能量。拖曳移動，滾輪縮放。手機用雙指縮放，放大後單指可移動地圖。</p><p>分岔時若 A 島正常降雨，B 島改為乾旱。若 A 島已乾旱或停止再生，B 島恢復正常。點一座島切換觀察，補食與枯萎工具可改變局部資源。</p><p>時間軸可回到過去，原進度保留在歷史。離開網頁前請下載存檔。</p><p>空白鍵 暫停／播放　. 單步　F 跟隨　← → 選擇生物</p>",
   );
 get("save").onclick = () => send("save");
 get("load").onclick = () => input("file").click();
