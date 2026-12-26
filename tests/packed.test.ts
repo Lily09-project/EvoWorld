@@ -35,7 +35,7 @@ const worlds: [string, Partial<Config>, number][] = [
     { ecology: true, seasonal: true, migrate: true, corridor: true },
     12,
   ],
-  ["crowded", { crowd: true, count: 600 }, 5],
+  ["crowded", { crowd: true, count: 600 }, 9],
 ];
 for (const [name, change, days] of worlds)
   test("packed frames rebuild the exact world: " + name, () => {
