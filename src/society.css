@@ -1,5 +1,5 @@
 dialog:has(.society) {
-  width: min(680px, 96vw);
+  width: min(860px, 96vw);
 }
 .society fieldset {
   display: grid;
@@ -49,4 +49,211 @@ dialog:has(.society) {
 #runSociety {
   background: #20594a;
   color: white;
+}
+
+.society {
+  --so-grazer: #0a7350;
+  --so-hunter: #d9752f;
+  --so-arm: #2f62b5;
+  --so-base: #75807a;
+}
+.dark .society {
+  --so-grazer: #3da57c;
+  --so-hunter: #d97b3f;
+  --so-arm: #6594e0;
+  --so-base: #a3b0a9;
+}
+.society h3 {
+  font-size: 16px;
+  margin: 18px 0 4px;
+}
+.society h4 {
+  font-size: 14px;
+  margin: 18px 0 6px;
+}
+.society summary {
+  cursor: pointer;
+  padding: 8px 0;
+}
+.society table {
+  border-collapse: collapse;
+}
+#modal .society :is(th, td) {
+  border-color: var(--stroke);
+}
+.so-table small span {
+  display: inline-block;
+  margin-right: 6px;
+}
+.so-tabs {
+  margin: 12px 0;
+  max-width: 340px;
+}
+.so-tabs button {
+  min-height: 44px;
+}
+.so-filters {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr));
+  gap: 0 14px;
+}
+.so-filters label {
+  margin: 6px 0;
+}
+#soForm button {
+  margin-right: 8px;
+}
+#soStart {
+  background: #20594a;
+  color: white;
+}
+#soForm progress {
+  display: block;
+  width: 100%;
+  margin-top: 12px;
+  accent-color: var(--so-arm);
+}
+.society .so-lead {
+  font-size: 16px;
+}
+.society .so-table small {
+  display: block;
+}
+.so-table button {
+  min-height: 44px;
+  width: 100%;
+  justify-content: flex-start;
+  text-align: left;
+}
+.so-table button[aria-pressed="true"] {
+  outline: 2px solid var(--so-arm);
+  outline-offset: -2px;
+}
+.so-table tbody th {
+  width: 30%;
+  font-weight: 500;
+}
+.society .so-table td {
+  padding-left: 10px;
+}
+.so-meter {
+  display: block;
+  height: 8px;
+  max-width: 180px;
+  margin-top: 6px;
+  border-radius: 4px;
+  background: var(--soft);
+}
+.so-meter i {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--so-arm);
+}
+.so-table tr:first-child .so-meter i {
+  background: var(--so-base);
+}
+.so-seeds {
+  list-style: none;
+  padding: 0;
+  max-height: 300px;
+  overflow: auto;
+}
+.so-seeds li {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--stroke);
+  font-size: 14px;
+}
+.so-seeds small {
+  display: block;
+}
+.so-seeds button {
+  min-height: 44px;
+  flex: none;
+}
+.so-pair {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr));
+  gap: 0 24px;
+}
+.so-pair section {
+  min-width: 0;
+}
+.lc-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+}
+.society .lc-legend {
+  margin: 4px 0 10px;
+}
+.line-chart i {
+  display: inline-block;
+  width: 16px;
+  height: 3px;
+  border-radius: 2px;
+  margin-right: 6px;
+  vertical-align: middle;
+}
+.lc-plot {
+  position: relative;
+  height: 170px;
+  margin-left: 42px;
+  touch-action: pan-y;
+}
+.lc-plot svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.lc-plot polyline {
+  fill: none;
+  stroke-width: 2;
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
+}
+.lc-grid {
+  position: absolute;
+  left: 0;
+  right: 0;
+  border-top: 1px solid var(--stroke);
+}
+.lc-grid b {
+  position: absolute;
+  right: calc(100% + 6px);
+  transform: translateY(-50%);
+  font-size: 12px;
+  font-weight: 400;
+}
+.lc-cross {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  border-left: 1px solid currentColor;
+}
+.lc-tip {
+  position: absolute;
+  top: 6px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  background: #103c32;
+  color: white;
+  font-size: 13px;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.lc-tip span {
+  display: block;
+}
+.society .lc-days {
+  display: flex;
+  justify-content: space-between;
+  margin: 6px 0 0 42px;
+  font-size: 12px;
 }
