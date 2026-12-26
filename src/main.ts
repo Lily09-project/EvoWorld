@@ -44,9 +44,10 @@ import {
   Pause,
   Play,
 } from "lucide";
-import { clamp, cost, DAY, defaults } from "./engine.ts";
+import { clamp, cost, CROWD, DAY, defaults } from "./engine.ts";
 import type { Animal, Config } from "./engine.ts";
 import type { Frame, Log } from "./session.ts";
+import { unpack, type Packed } from "./packed.ts";
 import { creature, draw, onScenery, unit } from "./art.ts";
 import { ending } from "./ending.ts";
 import { pinch, whole, type Grip, type Point } from "./gestures.ts";
@@ -118,6 +119,7 @@ let state: State,
   rate = 1;
 let recent: Map<number, number[]>[] = [];
 let dead: Archive[] = [],
+  members: Map<number, Animal>[] = [],
   tour = "",
   waiting = false;
 const all = (i: number) => [...dead[i].since(), ...state.worlds[i].animals];
@@ -135,7 +137,8 @@ let scrubbing = false;
 const view = { ...whole };
 const pointers: (number[] | null)[] = [null, null];
 const world = () => state.worlds[side];
-let timeout = 0;
+let timeout = 0,
+  replaying = false;
 function tip(text: string) {
   get("tip").textContent = text;
   clearTimeout(timeout);
@@ -418,7 +421,8 @@ function render() {
       ? " · 綠洲"
       : state.config.habitat === "sparse"
         ? " · 稀少資源"
-        : "");
+        : "") +
+    (state.config.crowd ? " · 大型族群" : "");
   const stats = [
     ["存活", w.animals.length],
     ["食物", w.food.length],
@@ -710,6 +714,25 @@ worker.onmessage = ({ data }) => {
     download(JSON.stringify(data.save), "EvoWorld-" + data.save.tick + ".json");
     return;
   }
+  if (data.replaying) {
+    tip(
+      "正在重算第 " +
+        Math.floor(data.replaying / DAY) +
+        " 天，共 " +
+        Math.ceil(data.of / DAY) +
+        " 天",
+    );
+    replaying = true;
+    return;
+  }
+  data.worlds = data.worlds.map(
+    (w: (Frame | Packed) & { dead: Animal[] }, i: number) => {
+      if ("moved" in w)
+        return { ...w, ...unpack(w, state.worlds[i], members[i], w.dead) };
+      members[i] = new Map(w.animals.map((a) => [a.id, a]));
+      return w;
+    },
+  );
   dead = data.worlds.map((w: { dead: Animal[]; reset: boolean }, i: number) => {
     const list = w.reset ? new Archive() : dead[i];
     if (w.reset) recent[i] = new Map();
@@ -723,6 +746,8 @@ worker.onmessage = ({ data }) => {
     return list;
   });
   if (data.worlds[0].reset) {
+    if (replaying) tip("");
+    replaying = false;
     if (resuming) resumed = resuming;
     resuming = undefined;
     focus(0);
@@ -1043,8 +1068,22 @@ get("new").onclick = () => {
   modal(
     '<h2>建立新世界</h2><form id="setup"><label>棲地 <select id="habitat"><option value="grass">草原</option><option value="oasis">零散綠洲</option><option value="sparse">稀少資源</option></select></label><label><input type="checkbox" id="clone"> 相同基因型起步</label><label>世界種子<input required type="number" id="number" min="0" max="2147483647" value="' +
       Math.floor(Math.random() * 1e6) +
-      '"></label><label>初始生物數<input required type="number" id="count" min="1" max="500" value="120"></label><label>性狀突變率 (%)<input required type="number" id="mutation" min="0" max="100" value="8"></label><label>模擬模型 <select id="model"><option value="classic">經典單物種</option><option value="ecology">食物鏈 · 草食者與獵手</option><option value="seasonal">季節生態 · 四季與遷徙</option></select></label><div id="seasonOptions" hidden><p>每季 25 天。地形由種子決定，取代棲地預設。</p><label><input id="connected" type="checkbox"> 開放陸橋</label><label><input id="moving" type="checkbox" checked> 主動遷徙</label><label><input id="hazards" type="checkbox" checked> 隨機災害</label></div><label><input id="brain" type="checkbox"> 神經控制器（實驗性）</label><button class="primary">開始演化</button></form>',
+      '"></label><label>族群規模 <select id="size"><option value="">標準 · 最多 2,000 隻</option><option value="crowd">大型 · 食物 16 倍，最多 5,000 隻</option></select></label><label>初始生物數<input required type="number" id="count" min="1" max="500" value="120"></label><label>性狀突變率 (%)<input required type="number" id="mutation" min="0" max="100" value="8"></label><label>模擬模型 <select id="model"><option value="classic">經典單物種</option><option value="ecology">食物鏈 · 草食者與獵手</option><option value="seasonal">季節生態 · 四季與遷徙</option></select></label><div id="seasonOptions" hidden><p>每季 25 天。地形由種子決定，取代棲地預設。</p><label><input id="connected" type="checkbox"> 開放陸橋</label><label><input id="moving" type="checkbox" checked> 主動遷徙</label><label><input id="hazards" type="checkbox" checked> 隨機災害</label></div><label><input id="brain" type="checkbox"> 神經控制器（實驗性）</label><button class="primary">開始演化</button></form>',
   );
+  const crowded = () => input("size").value === "crowd";
+  input("size").onchange = () => {
+    // Food chains collapse at this size, and neural control is too slow for it.
+    input("model").disabled = crowded();
+    input("brain").disabled = crowded();
+    if (crowded()) {
+      input("model").value = "classic";
+      input("model").dispatchEvent(new Event("change"));
+      input("brain").checked = false;
+      input("brain").disabled = true;
+    }
+    input("count").max = String(crowded() ? CROWD.start : 500);
+    input("count").value = crowded() ? "1000" : "120";
+  };
   input("model").onchange = () => {
     const seasonal = input("model").value === "seasonal";
     get("seasonOptions").hidden = !seasonal;
@@ -1066,6 +1105,7 @@ get("new").onclick = () => {
       habitat: input("habitat").value as Config["habitat"],
       clone: input("clone").checked,
       brain: input("brain").checked,
+      ...(crowded() ? { crowd: true } : {}),
       ...(input("model").value === "seasonal"
         ? {
             ecology: true,
