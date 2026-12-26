@@ -31,6 +31,7 @@ const panels = [
   "tour",
   "ending",
   "society-pair",
+  "society-life",
 ];
 const problems = new Map();
 async function scan(page, label) {
@@ -83,11 +84,15 @@ async function check(panel, colorScheme, width) {
         buffer: Buffer.from(JSON.stringify(log)),
       });
       await page.locator("#ending").waitFor();
-    } else if (panel === "society-pair") {
+    } else if (panel.startsWith("society-")) {
       await page.click("#society");
       await page.click('[data-view="pair"]');
       await page.click("#runSociety");
-      await page.locator("#societyOutput table").waitFor();
+      await page.locator("#soFamilies table").waitFor();
+      if (panel === "society-life") {
+        await page.locator(".so-row").first().click();
+        await page.locator("#soEnergy polyline").waitFor();
+      }
     } else if (panel) {
       await page.click("#" + panel);
       if (panel === "society") await page.locator("#soDetail").waitFor();

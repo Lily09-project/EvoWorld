@@ -146,7 +146,11 @@ export function steer(w: World, onEscape?: (a: Animal, cost: number) => void) {
   return hunts;
 }
 
-export function capture(w: World, hunts: Chase[]) {
+export function capture(
+  w: World,
+  hunts: Chase[],
+  onCapture?: (hunter: Animal, prey: Animal) => void,
+) {
   // Re-measure after movement. Equal distances go to the lower stable ID.
   const winners = new Map<Animal, Chase>();
   for (const hunt of hunts) {
@@ -165,6 +169,7 @@ export function capture(w: World, hunts: Chase[]) {
     prey.energy -= gain;
     prey.captured = true;
     w.ecology!.kills++;
+    onCapture?.(hunter, prey);
   }
 }
 export function recycle(w: World, a: Animal) {

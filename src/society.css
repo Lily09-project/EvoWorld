@@ -257,3 +257,125 @@ dialog:has(.society) {
   margin: 6px 0 0 42px;
   font-size: 12px;
 }
+
+.society .so-groups {
+  max-width: 340px;
+}
+.so-groups button {
+  min-height: 44px;
+}
+.so-groups button:disabled {
+  opacity: 0.55;
+}
+.society button.so-link {
+  display: inline;
+  min-height: 0;
+  padding: 2px 4px;
+  border: 0;
+  text-decoration: underline;
+  color: var(--ink);
+}
+.so-loss button,
+.so-twin button {
+  display: inline-flex;
+  min-height: 36px;
+  border: 1px solid var(--stroke);
+}
+.so-families tbody th button {
+  min-height: 44px;
+  min-width: 64px;
+}
+.so-families button[aria-pressed="true"],
+.so-row[aria-pressed="true"] {
+  outline: 2px solid var(--so-arm);
+  outline-offset: -2px;
+}
+.so-diff {
+  display: block;
+  position: relative;
+  height: 6px;
+  max-width: 160px;
+  margin-top: 6px;
+  background: linear-gradient(var(--stroke), var(--stroke)) center / 1px 100%
+    no-repeat;
+}
+.so-diff i {
+  position: absolute;
+  top: 0;
+  height: 100%;
+  border-radius: 3px;
+  background: var(--so-arm);
+}
+.so-diff .less {
+  right: 50%;
+}
+.so-diff .more {
+  left: 50%;
+}
+.so-total :is(th, td) {
+  font-weight: 600;
+}
+.society .so-other {
+  max-width: 260px;
+}
+.so-lives {
+  max-height: 320px;
+  overflow: auto;
+}
+.society .so-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 28px;
+  padding: 2px 4px;
+  font-size: 13px;
+}
+.so-row > span:first-child {
+  flex: 0 0 46px;
+  text-align: right;
+}
+.so-track {
+  position: relative;
+  flex: 1;
+  height: 18px;
+  margin-right: 14px;
+}
+.so-track i {
+  position: absolute;
+  top: 6px;
+  height: 6px;
+  min-width: 2px;
+  border-radius: 3px;
+  background: var(--so-grazer);
+}
+[data-kind="hunter"] .so-track i {
+  background: var(--so-hunter);
+}
+.so-track b {
+  position: absolute;
+  top: 0;
+  padding-left: 2px;
+  line-height: 18px;
+  font-size: 12px;
+}
+.so-moments {
+  list-style: none;
+  padding: 0;
+  max-height: 320px;
+  overflow: auto;
+}
+.so-moments li {
+  display: flex;
+  gap: 12px;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--stroke);
+  font-size: 14px;
+}
+.so-moments time {
+  flex: 0 0 104px;
+  font-variant-numeric: tabular-nums;
+}
+#soLife {
+  scroll-margin-top: 12px;
+}

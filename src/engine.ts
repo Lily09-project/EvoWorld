@@ -568,6 +568,7 @@ export type StepObserver = {
   escape(a: Animal, cost: number): void;
   steer(w: World, hunts: ReturnType<typeof steer>): void;
   forage(a: Animal, distance: number): void;
+  capture?(hunter: Animal, prey: Animal): void;
 };
 export function step(w: World, trace?: ReturnType<typeof ledger>, observer?: StepObserver) {
   if (!w.animals.length || w.animals.length >= LIMIT) return;
@@ -673,7 +674,7 @@ export function step(w: World, trace?: ReturnType<typeof ledger>, observer?: Ste
     setFood(w, i, false);
   }
   const preHunt = observed?.energy;
-  if (hunt) capture(w, hunt);
+  if (hunt) capture(w, hunt, observer?.capture);
   if (trace && observed) {
     const delta = observed.energy - preHunt!;
     if (delta > 0) trace.hunt += delta;

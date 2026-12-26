@@ -2,6 +2,8 @@ import { labels, type Policy, type run, type Trial } from "./society.ts";
 import { DAY } from "./engine.ts";
 import { explain } from "./extinction.ts";
 import { lineChart } from "./lineChart.ts";
+import type { Census } from "./societyTrace.ts";
+import { sideNames, traceSection } from "./societyTraceView.ts";
 
 type Result = ReturnType<typeof run>;
 const keys = Object.keys(labels) as Policy[];
@@ -42,7 +44,8 @@ export function pairPanel(
     output = root.querySelector<HTMLElement>("#societyOutput")!,
     status = root.querySelector<HTMLElement>("#societyStatus")!;
   const save = root.querySelector<HTMLButtonElement>("#saveSociety")!;
-  let worker: Worker | undefined;
+  let worker: Worker | undefined,
+    tracing: ReturnType<typeof traceSection> | undefined;
   form.onsubmit = (e) => {
     e.preventDefault();
     const data = new FormData(form);
@@ -53,6 +56,7 @@ export function pairPanel(
       enabled: data.getAll("policy") as Policy[],
     };
     worker?.terminate();
+    tracing?.dispose();
     save.hidden = true;
     output.replaceChildren();
     status.textContent = "配對運算中，重跑會取消本次。";
@@ -76,29 +80,36 @@ export function pairPanel(
           "society-" + options.seed + ".json",
         );
       status.textContent = `種子 ${options.seed} · ${places[options.habitat]} · ${options.enabled.map((k) => labels[k]).join("、") || "原始行為"} · 每步核帳通過，最大誤差 ${Math.max(...pair.map((a) => a.maxError)).toExponential(2)}`;
-      render(pair, options.ticks);
+      render(pair, options, data.people);
     };
     worker.postMessage(options);
   };
-  function render(pair: Result[], ticks: number) {
+  function render(pair: Result[], options: Trial, people: Census[]) {
     const r = pair[1],
-      names = ["原始行為", "實驗組"];
+      ticks = options.ticks;
     const row = (title: string, read: (a: Result) => string | number) =>
       `<tr><th scope="row">${title}</th>${pair.map((a) => `<td>${read(a)}</td>`).join("")}</tr>`;
     output.innerHTML = `<div class="so-pair">${pair
       .map(
-        (a, i) => `<section><h3>${names[i]}</h3><div data-chart="${i}"></div>
+        (
+          a,
+          i,
+        ) => `<section><h3>${sideNames[i]}</h3><div data-chart="${i}"></div>
  ${
    a.losses.length
      ? [...a.losses]
          .sort((p, q) => p.tick - q.tick)
-         .map((l) => `<p class="so-loss">${explain(l)}</p>`)
+         .map(
+           (l) =>
+             `<p class="so-loss">${explain(l)} <button type="button" data-last="${l.last.id}" data-side="${i}">追蹤最後一隻 #${l.last.id}</button></p>`,
+         )
          .join("")
      : `<p>${a.tick < ticks ? "達到隻數上限後停止，之後的情況未知。" : "觀察窗內草食者與獵手都還在。"}</p>`
  }</section>`,
       )
       .join("")}</div>
- <table><thead><tr><th>指標</th><th>原始行為</th><th>實驗組</th></tr></thead><tbody>
+ <section id="soTrace"></section>
+ <details><summary>兩組完整指標</summary><table><thead><tr><th>指標</th><th>原始行為</th><th>實驗組</th></tr></thead><tbody>
  ${row("觀察步數", (a) => "0–" + a.tick)}
  ${row("結局 · 存活", (a) => a.outcome + " · " + a.population)}
  ${row("捕食成功 / 追逐步", (a) => ratio(a.kills, a.hunts))}
@@ -111,7 +122,7 @@ export function pairPanel(
  ${row("遺傳性狀 · 存活平均速度", (a) => (a.meanSpeed === null ? "—" : fmt(a.meanSpeed)))}
  ${row("合作轉移能量", (a) => a.shared)}
  ${keys.map((k) => row(labels[k] + "附加費", (a) => fmt(a.costs[k]))).join("")}
- </tbody></table><p>實驗組存活差 ${r.population - pair[0].population} 隻。附加費為策略直接支出，移動代謝另計。達上限即截斷，觀察窗結束時仍共存無法推論長期穩定。單一種子的差異可能只是巧合，請以「策略比較」的多種子結果為準。</p>
+ </tbody></table></details><p>實驗組存活差 ${r.population - pair[0].population} 隻。附加費為策略直接支出，移動代謝另計。達上限即截斷，觀察窗結束時仍共存無法推論長期穩定。單一種子的差異可能只是巧合，請以「策略比較」的多種子結果為準。</p>
  <details><summary>實驗組群體時間軸 · 最近 ${r.events.length} 筆</summary>
  ${r.events
    .slice()
@@ -128,7 +139,7 @@ export function pairPanel(
     const max = Math.ceil(peak / 50) * 50;
     pair.forEach((a, i) =>
       lineChart(output.querySelector(`[data-chart="${i}"]`)!, {
-        label: names[i] + "每日隻數",
+        label: sideNames[i] + "每日隻數",
         days: ticks / DAY,
         max,
         ticks: [0, max / 2, max],
@@ -147,6 +158,16 @@ export function pairPanel(
         ],
       }),
     );
+    tracing = traceSection(
+      output.querySelector("#soTrace")!,
+      options,
+      people,
+      download,
+    );
+    output.querySelectorAll<HTMLButtonElement>("[data-last]").forEach((b) => {
+      b.onclick = () =>
+        tracing!.show(Number(b.dataset.side), Number(b.dataset.last));
+    });
   }
   return {
     show(options: Trial) {
@@ -163,6 +184,9 @@ export function pairPanel(
         box.checked = options.enabled.includes(box.value as Policy);
       form.requestSubmit();
     },
-    dispose: () => worker?.terminate(),
+    dispose: () => {
+      worker?.terminate();
+      tracing?.dispose();
+    },
   };
 }
