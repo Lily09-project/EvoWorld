@@ -10,6 +10,8 @@ import {
 } from "./engine.ts";
 import { balance, spend } from "./ecology.ts";
 import { clearPath, zone } from "./terrain.ts";
+import { historyOf } from "./archive.ts";
+import { losses, totals } from "./extinction.ts";
 export const labels = {
   forage: "覓食加速",
   evade: "避敵衝刺",
@@ -256,7 +258,8 @@ export function experiment(options: Trial, count = 120) {
   }
   function result() {
     const e = w.ecology!,
-      env = w.env!;
+      env = w.env!,
+      everyone = [...historyOf(w).since(), ...w.animals];
     return {
       options,
       activated: active.size && w.tick ? 1 : null,
@@ -290,6 +293,13 @@ export function experiment(options: Trial, count = 120) {
       costs,
       shared,
       maxError,
+      species: totals(everyone, w.tick),
+      losses: losses(everyone),
+      // Grazers, hunters and food plants at the end of each day.
+      days: w.history.map((r) => {
+        const hunters = r.hunters ?? 0;
+        return [r.count - hunters, hunters, r.food];
+      }),
       events,
     };
   }

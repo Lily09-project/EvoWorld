@@ -1,7 +1,12 @@
 import { run, type Trial } from "./society.ts";
-self.onmessage = ({ data }: MessageEvent<Trial>) => {
+import { measure, type Job } from "./societyStudy.ts";
+self.onmessage = ({ data }: MessageEvent<Trial | Job>) => {
   try {
-    self.postMessage({ pair: [run({ ...data, enabled: [] }), run(data)] });
+    self.postMessage(
+      "arm" in data
+        ? { row: measure(data) }
+        : { pair: [run({ ...data, enabled: [] }), run(data)] },
+    );
   } catch (error) {
     self.postMessage({ error: String(error) });
   }
