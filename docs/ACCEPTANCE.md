@@ -1,5 +1,10 @@
 # EvoWorld — 驗收規格
 
+
+## 分享預覽與無障礙
+
+2026-12-26 Windows、Chrome。[無障礙檢查](../scripts/contrast.mjs) 由對比擴為 axe-core 全部規則，14 種畫面、深淺色與兩種寬度共 56 種組合無違規。[分享預覽測試](../tests/share.test.ts) 核對說明文字與圖片尺寸，圖片以 `node scripts/share.mjs` 重新產生。NVDA 與 VoiceOver 尚未測試。
+
 ## 從差異追到個體
 
 2026-12-26 Windows、Chrome。80 項 Node 測試與原有瀏覽器操作通過。

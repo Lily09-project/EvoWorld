@@ -405,7 +405,10 @@ function render() {
   updateTour();
   get("B").parentElement!.hidden = state.worlds.length === 1;
   get("fork").hidden = state.worlds.length === 2;
-  get("title").textContent = state.worlds.length === 2 ? "雙島對照" : "翡翠島";
+  const name = state.worlds.length === 2 ? "雙島對照" : "翡翠島";
+  get("title").textContent = name;
+  // The seed tells several open worlds apart in the tab bar and in the history.
+  document.title = name + " · 種子 " + state.config.seed + "｜EvoWorld";
   get("seed").textContent =
     "SEED " +
     state.config.seed +
@@ -506,27 +509,29 @@ function render() {
   }
 }
 get("society").onclick = async () => {
-  modal('<p id="societyLoading" role="status">載入群體實驗…</p>')
+  modal('<p id="societyLoading" role="status">載入群體實驗…</p>');
   try {
-    const { society } = await import("./societyView.ts")
-    if (!dialog.open || !get("societyLoading")) return
-    const dispose = society(get("modal"), download)
-    dialog.addEventListener("close", dispose, {once:true})
+    const { society } = await import("./societyView.ts");
+    if (!dialog.open || !get("societyLoading")) return;
+    const dispose = society(get("modal"), download);
+    dialog.addEventListener("close", dispose, { once: true });
   } catch {
-    if (get("societyLoading")) get("societyLoading").textContent = "群體實驗載入失敗，請關閉後重試。"
+    if (get("societyLoading"))
+      get("societyLoading").textContent = "群體實驗載入失敗，請關閉後重試。";
   }
-}
+};
 get("studio").onclick = async () => {
- modal('<p id="studioLoading" role="status">載入研究室…</p>')
- try{
- const {studio}=await import('./studio.ts')
- if(!dialog.open||!get('studioLoading'))return
- const dispose=studio(get("modal"),download)
- dialog.addEventListener("close",dispose,{once:true})
- }catch{
- if(get('studioLoading')) get('studioLoading').textContent='研究室載入失敗，請關閉後重試。'
- }
-}
+  modal('<p id="studioLoading" role="status">載入研究室…</p>');
+  try {
+    const { studio } = await import("./studio.ts");
+    if (!dialog.open || !get("studioLoading")) return;
+    const dispose = studio(get("modal"), download);
+    dialog.addEventListener("close", dispose, { once: true });
+  } catch {
+    if (get("studioLoading"))
+      get("studioLoading").textContent = "研究室載入失敗，請關閉後重試。";
+  }
+};
 get("insights").onclick = () => send("insights");
 let receive: ReturnType<typeof lineage> | undefined;
 dialog.addEventListener("close", () => {
@@ -598,7 +603,12 @@ worker.onmessage = ({ data }) => {
     return;
   }
   if (data.probe) {
-    if (dialog.open && data.probe === probe && data.side === side && data.requestedId === selected) {
+    if (
+      dialog.open &&
+      data.probe === probe &&
+      data.side === side &&
+      data.requestedId === selected
+    ) {
       const prior = document.activeElement?.id;
       const node = get("bNode") as HTMLSelectElement | null;
       const previousNode = node?.value;
@@ -833,10 +843,8 @@ for (const [i, c] of [canvas("A"), canvas("B")].entries()) {
     choose(i);
     c.setPointerCapture(e.pointerId);
     fingers.set(e.pointerId, [e.clientX, e.clientY]);
-    start =
-      fingers.size === 1 ? [e.clientX, e.clientY, view.x, view.y] : null;
-    grip =
-      fingers.size === 2 ? { view: { ...view }, points: pair() } : null;
+    start = fingers.size === 1 ? [e.clientX, e.clientY, view.x, view.y] : null;
+    grip = fingers.size === 2 ? { view: { ...view }, points: pair() } : null;
     if (grip) following = false;
   };
   c.onpointermove = (e) => {
