@@ -101,6 +101,39 @@ async function reloadAndResume() {
   console.log("Reload, resume and decline passed", kept.tick);
   await context.close();
 }
+async function earlyClick() {
+  const context = await browser.newContext();
+  const page = await context.newPage();
+  page.on("pageerror", (e) => errors.push(e.message));
+  // Hold back the first world, as a slow phone would.
+  await page.addInitScript(() => {
+    const Native = Worker;
+    window.Worker = class extends Native {
+      set onmessage(handler) {
+        let held = [];
+        setTimeout(() => {
+          held.forEach(handler);
+          held = undefined;
+        }, 1500);
+        super.onmessage = (event) => (held ? held.push(event) : handler(event));
+      }
+    };
+  });
+  await page.goto(url);
+  await page.waitForSelector("main[inert]");
+  await page.evaluate(() => {
+    const { x, y, width, height } = document
+      .querySelector("#fork")
+      .getBoundingClientRect();
+    document.elementFromPoint(x + width / 2, y + height / 2)?.click();
+  });
+  assert.equal(await page.isVisible("#B"), false);
+  await page.waitForSelector("main:not([inert])");
+  await page.click("#fork");
+  await page.waitForSelector("canvas#B:not([hidden])");
+  console.log("Clicks before the world is ready are ignored");
+  await context.close();
+}
 async function twoTabs() {
   const context = await browser.newContext();
   const first = await open(context);
@@ -169,6 +202,7 @@ try {
     reloadAndResume(),
     twoTabs(),
     legacy(),
+    earlyClick(),
   ]);
   for (const r of results) if (r.status === "rejected") throw r.reason;
   assert.deepEqual(errors, []);

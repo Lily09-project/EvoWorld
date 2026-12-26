@@ -27,3 +27,9 @@ terrain.ts 產生地表並快取兩岸最短路徑，climate.ts 控制氣候與�
 ## v1.3.0
 
 引擎保留最近推論步與實際移動。Worker 接收帶序號的 probe，按需取個體及親代。brain.ts 共用 network 運算，關閉時停止單步。 [細節與驗收範圍](BRAIN.md)
+
+## 自動存檔與底圖
+
+[storage.ts](../src/storage.ts) 以 auto/ 開頭的鍵保存每次開啟的紀錄，1.7.0 以前的單一 auto 鍵只讀取不再寫入。讀取舊檔、寫入新檔與清理在同一個 IndexedDB 交易完成。Worker 在換掉世界之前先送出最後一份紀錄，並附上世界序號，頁面據此決定是否另開一份。
+
+[scenery.ts](../src/scenery.ts) 繪製經典島嶼。頁面先畫低解析度版本，[sceneryWorker.ts](../src/sceneryWorker.ts) 用 OffscreenCanvas 完成細緻版本後替換。瀏覽器不支援時改由頁面稍後繪製。

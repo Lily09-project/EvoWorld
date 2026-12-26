@@ -56,6 +56,9 @@ const dialog = document.querySelector("dialog")!;
 const worker = new Worker(new URL("./worker.ts", import.meta.url), {
   type: "module",
 });
+// Buttons need the first state. Until it arrives, clicks would act on nothing.
+const stage = document.querySelector("main")!;
+stage.inert = true;
 let run = newRun(),
   kept: { log: Log; world: number } | undefined;
 let storageEnabled = true,
@@ -709,6 +712,7 @@ worker.onmessage = ({ data }) => {
     tab !== "family" &&
     !tour;
   state = data;
+  stage.inert = false;
   if (data.environment) {
     modal("");
     openEnvironment(
