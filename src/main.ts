@@ -450,6 +450,17 @@ function render() {
         : "● A 島";
   }
 }
+get("society").onclick = async () => {
+  modal('<p id="societyLoading" role="status">載入群體實驗…</p>')
+  try {
+    const { society } = await import("./societyView.ts")
+    if (!dialog.open || !get("societyLoading")) return
+    const dispose = society(get("modal"), download)
+    dialog.addEventListener("close", dispose, {once:true})
+  } catch {
+    if (get("societyLoading")) get("societyLoading").textContent = "群體實驗載入失敗，請關閉後重試。"
+  }
+}
 get("studio").onclick = async () => {
  modal('<p id="studioLoading" role="status">載入研究室…</p>')
  try{

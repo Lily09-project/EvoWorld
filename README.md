@@ -8,7 +8,11 @@
 
 **[在瀏覽器直接試玩](https://lily09-project.github.io/EvoWorld/)**　·　[3 分鐘 Demo 路線](#3-分鐘-demo-路線)　·　[30 組乾旱實驗](reports/drought.csv)　·　[測試與發布](https://github.com/Lily09-project/EvoWorld/actions/workflows/pages.yml)
 
-> **v1.6.0**　從主畫面開啟「批次研究室」，讓相同種子經歷不同降雨量。可編輯起始環境、取消續跑、檢視世代與事件、核對成對差異並匯出結果。
+> **v1.7.0**　批次研究室支援雨量與突變率的雙因子比較，可選擇在本機保存進度並從中斷處續跑。另開群體實驗，觀察覓食、避敵、遷徙、群聚、分享與防衛造成的差異。
+>
+> [驗收範圍](docs/ACCEPTANCE.md) · [效能](docs/PERFORMANCE.md) · [後續清單](PLAN.md)
+
+> **原有功能**　從主畫面開啟「批次研究室」，讓相同種子經歷不同降雨量。可編輯起始環境、取消續跑、檢視世代與事件、核對成對差異並匯出結果。
 >
 > [批次研究室](docs/EXPERIMENTS.md) · [編輯世界與適應性](docs/ADAPTATION.md) · [實驗助理](docs/ASSISTANT.md)
 

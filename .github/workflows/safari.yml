@@ -1,7 +1,7 @@
 name: Safari candidate checks
 on:
   push:
-    branches: [develop/v1.6.0]
+    branches: [develop/unified]
   workflow_dispatch:
 permissions:
   contents: read

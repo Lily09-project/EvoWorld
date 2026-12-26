@@ -1,6 +1,12 @@
 import "./studio.css";
 import {
   initial,
+  levels,
+  jobs,
+  windows,
+  denominator,
+  engineVersion,
+  statistics,
   check,
   metrics,
   prepare,
@@ -44,9 +50,18 @@ const numberList = (s: string) => {
     throw Error("有重複條件，請移除重複值");
   return list;
 };
-const key = (seed: number, rain: number) => seed + "_" + rain;
-const jobs = (plan: Plan) =>
-  plan.seeds.flatMap((seed) => plan.rain.map((rain) => ({ seed, rain })));
+import {
+  rowKey,
+  listStudies,
+  saveRows,
+  forget,
+  type RecordSet,
+} from "./studyStore.ts";
+function matrix(p: Plan) {
+  return levels(p)
+    .flatMap((rate) => p.rain.map((r) => "雨 " + r + "% × 突變 " + rate + "%"))
+    .join("、");
+}
 export function studio(root: HTMLElement, download: FileSave) {
   root.innerHTML = `<section id="study">
  <small>EVOWORLD　/　STUDIO</small>
@@ -59,20 +74,20 @@ export function studio(root: HTMLElement, download: FileSave) {
  </details></article>
  <fieldset id="sinputs"><legend>01　實驗設定</legend>
  <div class="stline"><label>模型<select id="smodel">${option("classic", "經典") + option("seasonal", "季節") + option("neural", "神經")}</select></label>
- ${field("count", "起始隻數") + field("steps", "每次步數") + field("mutation", "突變率 %") + field("switchAt", "干預步")}</div>
+ ${field("count", "起始隻數") + field("steps", "每次步數") + field("mutation", "起始突變率 %") + field("mutation2", "高突變率 %（可留空）") + field("switchAt", "干預步")}</div>
  <div class="stline">${field("rain", "雨量 % · 第一項為對照", "text") + field("seeds", "相同種子清單", "text")}</div>
- <div class="stline"><button id="sreset">重設</button><button id="seight">八情境</button><button id="sthirty">30 組種子</button><button id="simport">匯入設定</button><input id="sfile" type="file" accept=".json" hidden><button id="sconfig">下載設定</button></div>
+ <div class="stline"><button id="sreset">重設</button><button id="sdual">雙因子範例</button><button id="seight">八情境</button><button id="sthirty">30 組種子</button><button id="simport">匯入設定</button><input id="sfile" type="file" accept=".json" hidden><button id="sconfig">下載設定</button></div>
  <details id="seditor"><summary>初始世界與個體模板</summary><div id="sworld"></div></details>
  </fieldset>
- <article><strong id="scost"></strong><p id="sstatus" role="status"></p><progress value="0" max="1"></progress>
+ <article><label><input type="checkbox" id="spersist">保留完成列到此裝置</label><div class="stline"><label>已儲存的研究<select id="srecords"></select></label><button id="sload">載入紀錄</button><button id="sforget">刪除紀錄</button><button id="slist">重新整理清單</button></div><p role="status" id="sstorage"></p><strong id="scost"></strong><p id="sstatus" role="status"></p><progress value="0" max="1"></progress>
  <div class="stline"><button id="srun" class="primary">確認並執行</button><button id="scancel" disabled>取消</button><button id="sresume">重試或接續</button><button id="sold">切換前次報告</button></div></article>
  <article id="soutput" hidden><h3>02　配對結果</h3><small id="scontext"></small>
- <div class="stline"><label>實驗雨量<select id="sarm"></select></label><label>指標<select id="smetric">${Object.entries(
+ <div class="stline"><label>實驗雨量<select id="sarm"></select></label><label>突變率<select id="srate"></select></label><label>指標<select id="smetric">${Object.entries(
    metrics,
  )
    .map(([k, v]) => option(k, v))
    .join("")}</select></label></div>
- <div id="sreport"></div>
+ <div id="scells" class="stscroll"></div><div id="sreport"></div>
  <div class="stline"><button id="scsv">原始 CSV</button><button id="smd">報告 MD</button><button id="sjson">重跑 JSON</button><button id="sbundle">研究包</button><button id="srerun">複製至設定</button></div>
  <details><summary>原始列與失敗原因</summary><div class="stscroll" id="sraw"></div></details>
  <section id="sreplay"></section></article></section>`;
@@ -95,6 +110,9 @@ export function studio(root: HTMLElement, download: FileSave) {
       rain: numberList(el("rain").value),
       steps: el("steps").valueAsNumber,
       mutation: el("mutation").valueAsNumber,
+      ...(el("mutation2").value !== "" || el("mutation2").validity.badInput
+        ? { mutation2: el("mutation2").valueAsNumber }
+        : {}),
       count: el("count").valueAsNumber,
       switchAt: el("switchAt").valueAsNumber,
       edits: ed.get(),
@@ -103,7 +121,7 @@ export function studio(root: HTMLElement, download: FileSave) {
     el("run").disabled = true;
     try {
       const p = read(),
-        n = p.seeds.length * p.rain.length;
+        n = jobs(p).length;
       el("cost").textContent =
         n +
         " 次 · " +
@@ -112,7 +130,12 @@ export function studio(root: HTMLElement, download: FileSave) {
         p.rain[0] +
         "% 對照 → " +
         p.rain.slice(1).join(" / ") +
-        "% · 僅改雨量 · 其餘條件固定";
+        "% · 突變率從起始生效，雨量從第 " +
+        p.switchAt +
+        " 步生效 · " +
+        p.seeds.length +
+        " 個種子 · " +
+        matrix(p);
       el("run").disabled = !!active;
     } catch (e) {
       el("cost").textContent = String(e);
@@ -120,6 +143,43 @@ export function studio(root: HTMLElement, download: FileSave) {
     if ((el("editor") as unknown as HTMLDetailsElement).open) ed.refresh();
   };
   const ed = editor(el("world"), read, update);
+  let lastModel: Plan["model"] = initial.model;
+  el("model").onchange = () => {
+    const model = el("model").value as Plan["model"];
+    if (model !== lastModel) {
+      el("model").value = lastModel;
+      try {
+        const before = read(),
+          bad = before.edits.filter((e) => {
+            try {
+              const candidate = check({ ...before, model, edits: [e] });
+              for (const seed of candidate.seeds)
+                prepare(candidate, seed, candidate.rain[0]);
+              return false;
+            } catch {
+              return true;
+            }
+          });
+        if (bad.length) {
+          if (
+            !confirm(
+              "以下編輯無法沿用。確定會先下載原設定副本，再移除不相容編輯；取消會保留原模型。\n" +
+                bad.map((e) => e.tool + " 格 " + e.cell).join("、"),
+            )
+          )
+            return;
+          download(JSON.stringify(before), "before-model-change.json");
+          ed.set(before.edits.filter((e) => !bad.includes(e)));
+        }
+        lastModel = model;
+        el("model").value = model;
+      } catch (err) {
+        notify(String(err));
+      } finally {
+        update();
+      }
+    }
+  };
   el("editor").ontoggle = update;
   fieldset.oninput = () => {
     origin = "手動設定";
@@ -137,6 +197,8 @@ export function studio(root: HTMLElement, download: FileSave) {
       "switchAt",
     ] as const)
       el(k).value = String(p[k]);
+    lastModel = p.model;
+    el("mutation2").value = String(p.mutation2 ?? "");
     ed.set(p.edits);
     origin = source;
     update();
@@ -155,16 +217,46 @@ export function studio(root: HTMLElement, download: FileSave) {
       "slow",
       "partial",
       "tick",
+      "mutation",
+      "end",
+      "n500",
+      "n2000",
+      "nFast",
+      "nSlow",
+      "version",
     ] as const;
     return [
-      "seed,rain,status," + keys.join(","),
-      ...jobs(e.plan).map(({ rain, seed }) => {
-        const row = e.rows.find((v) => v.seed === seed && v.rain === rain);
+      "seed,rain,status," +
+        keys.join(",") +
+        ",den_population,den_births,den_extinct,den_speed,den_survival,den_fertility,den_offspring,den_fast,den_slow,window_survival,window_fertility,window_offspring,window_fast,window_slow,engine,controlRain",
+      ...jobs(e.plan).map((v) => {
+        const { rain, seed } = v;
+        const row = e.rows.find((a) => rowKey(a) === rowKey(v));
         return [
           seed,
           rain,
-          row ? "ok" : e.errors.has(key(seed, rain)) ? "failed" : "incomplete",
-          ...keys.map((k) => row?.[k] ?? ""),
+          row ? "ok" : e.errors.has(rowKey(v)) ? "failed" : "incomplete",
+          ...keys.map(
+            (k) =>
+              row?.[k] ??
+              (k === "mutation"
+                ? v.mutation
+                : k === "version"
+                  ? e.plan.version
+                  : k === "end"
+                    ? e.plan.steps
+                    : ""),
+          ),
+          ...Object.keys(metrics).map((m) =>
+            row ? denominator(row, m as Metric) : "",
+          ),
+          500,
+          500,
+          2000,
+          500,
+          500,
+          engineVersion,
+          e.plan.rain[0],
         ].join(",");
       }),
     ].join("\n");
@@ -174,9 +266,69 @@ export function studio(root: HTMLElement, download: FileSave) {
     const { plan: p, rows, errors, origin } = last;
     const r = Number(el("arm").value),
       m = metric();
-    const { data, st, label, details, limitation } = summary(p, rows, r, m);
+    const rate =
+        el("rate").value === "interaction"
+          ? "interaction"
+          : Number(el("rate").value),
+      dual = rate === "interaction";
+    const { data, label, details, limitation, largest } = summary(
+      p,
+      rows,
+      r,
+      m,
+      rate,
+    );
+    const value = (rain: number, mutation: number, seed: number) => {
+      const v = { seed, rain, mutation },
+        row = rows.find((a) => rowKey(a) === rowKey(v));
+      if (!row) return errors.has(rowKey(v)) ? "失敗" : "未完成";
+      return (
+        '<button data-at="' +
+        [seed, rain, mutation].join(",") +
+        '">' +
+        (row[m] === null ? "資料不足" : format(row[m])) +
+        " · n=" +
+        denominator(row, m) +
+        "</button>"
+      );
+    };
+    el("cells").innerHTML =
+      "<p>" +
+      windows[m] +
+      " · n 為各列有效分母</p><table><thead><tr><th>突變率</th><th>雨量</th><th>有效列</th><th>平均</th><th>四分位</th></tr></thead><tbody>" +
+      levels(p)
+        .flatMap((mutation) =>
+          p.rain.map((rain) => {
+            const xs = rows
+              .filter(
+                (a) =>
+                  a.rain === rain && a.mutation === mutation && a[m] !== null,
+              )
+              .map((a) => a[m]!);
+            const s = statistics(xs);
+            return (
+              "<tr><td>" +
+              mutation +
+              "%</td><td>" +
+              rain +
+              "%</td><td>" +
+              xs.length +
+              "</td><td>" +
+              format(s?.mean ?? null) +
+              "</td><td>" +
+              (s
+                ? [s.q1, s.median, s.q3].map(format).join(" / ")
+                : "資料不足") +
+              "</td></tr>"
+            );
+          }),
+        )
+        .join("") +
+      "</tbody></table>";
     const scale = Math.max(0.00001, ...data.map((v) => Math.abs(v.diff ?? 0)));
     el("context").textContent =
+      p.version +
+      " · " +
       origin +
       " · " +
       p.model +
@@ -200,29 +352,37 @@ export function studio(root: HTMLElement, download: FileSave) {
       "</strong><p>" +
       details +
       limitation +
-      '</p><p>比例範圍 0～1。區間以種子為單位固定重抽 10,000 次。早期滅絕保留零族群，速度均值留空。漂變及初始組成也可能影響差異，建議再換一批種子。</p><div class="stscroll"><table><thead><tr><th>種子</th><th>對照</th><th>實驗</th><th>差值</th><th>負 ← 0 → 正</th></tr></thead><tbody>' +
+      (largest
+        ? '<button data-at="' +
+          [largest.seed, r, dual ? p.mutation2 : rate].join(",") +
+          '">重播最大差異種子</button>'
+        : "") +
+      '</p><p>比例範圍 0～1。區間以種子為單位固定重抽 10,000 次。早期滅絕保留零族群，速度均值留空。漂變及初始組成也可能影響差異，建議再換一批種子。</p><div class="stscroll"><table><thead><tr><th>種子</th>' +
+      (dual
+        ? "<th>低突變率差</th><th>高突變率差</th><th>四格原值（依低、高，各列對照與實驗）</th>"
+        : "<th>對照</th><th>實驗</th>") +
+      "<th>差值</th><th>負 ← 0 → 正</th></tr></thead><tbody>" +
       data
         .map(
           ({ seed, a, b, diff }) =>
             "<tr><td>" +
             seed +
             "</td>" +
-            [a, b]
-              .map(
-                (v, i) =>
-                  "<td>" +
-                  (v === null
-                    ? "—"
-                    : '<button title="開啟事件重播" data-at="' +
-                      seed +
-                      "," +
-                      (i ? r : p.rain[0]) +
-                      '">' +
-                      format(v) +
-                      "</button>") +
-                  "</td>",
-              )
-              .join("") +
+            (dual
+              ? "<td>" +
+                format(a) +
+                "</td><td>" +
+                format(b) +
+                "</td><td>" +
+                levels(p)
+                  .flatMap((u) => [p.rain[0], r].map((t) => value(t, u, seed)))
+                  .join(" ") +
+                "</td>"
+              : "<td>" +
+                value(p.rain[0], rate, seed) +
+                "</td><td>" +
+                value(r, rate, seed) +
+                "</td>") +
             "<td>" +
             format(diff) +
             '</td><td><div class="stbar"><i style="width:' +
@@ -234,7 +394,7 @@ export function studio(root: HTMLElement, download: FileSave) {
         .join("") +
       "</tbody></table></div><small>點數值開啟事件時間軸與家系。— 代表缺值或尚未完成。</small>";
     el("raw").innerHTML =
-      "<table><thead><tr><th>種子</th><th>雨量</th><th>期末</th><th>出生</th><th>滅絕</th><th>觀察不足</th></tr></thead><tbody>" +
+      "<table><thead><tr><th>種子</th><th>雨量</th><th>突變率</th><th>實停 / 截止</th><th>期末</th><th>出生</th><th>滅絕</th><th>未滿 500 步</th><th>有效 500 / 2,000</th></tr></thead><tbody>" +
       rows
         .map(
           (a) =>
@@ -243,6 +403,12 @@ export function studio(root: HTMLElement, download: FileSave) {
             "</td><td>" +
             a.rain +
             "%</td><td>" +
+            a.mutation +
+            "%</td><td>" +
+            a.tick +
+            " / " +
+            a.end +
+            "</td><td>" +
             a.population +
             "</td><td>" +
             a.births +
@@ -250,6 +416,10 @@ export function studio(root: HTMLElement, download: FileSave) {
             a.extinct +
             "</td><td>" +
             a.partial +
+            "</td><td>" +
+            a.n500 +
+            " / " +
+            a.n2000 +
             "</td></tr>",
         )
         .join("") +
@@ -264,8 +434,8 @@ export function studio(root: HTMLElement, download: FileSave) {
     const at = (e.target as HTMLElement).dataset.at;
     if (!at || !last) return;
     done();
-    const [seed, rain] = at.split(",").map(Number);
-    done = inspect(el("replay"), last.plan, seed, rain);
+    const [seed, rain, mutation] = at.split(",").map(Number);
+    done = inspect(el("replay"), last.plan, seed, rain, mutation);
     el("replay").scrollIntoView({ block: "start" });
   };
   const refresh = () => {
@@ -273,6 +443,11 @@ export function studio(root: HTMLElement, download: FileSave) {
     el("replay").replaceChildren();
     el("output").hidden = !last;
     if (last) {
+      el("rate").innerHTML =
+        (last.plan.mutation2 ? option("interaction", "交互作用") : "") +
+        levels(last.plan)
+          .map((v) => option(v, v + "%"))
+          .join("");
       el("arm").innerHTML = last.plan.rain
         .slice(1)
         .map((r) => option(r, r + "%"))
@@ -280,13 +455,19 @@ export function studio(root: HTMLElement, download: FileSave) {
       result();
     }
   };
-  el("arm").onchange = el("metric").onchange = () => {
-    done();
-    el("replay").replaceChildren();
-    result();
-  };
+  el("rate").onchange =
+    el("arm").onchange =
+    el("metric").onchange =
+      () => {
+        done();
+        el("replay").replaceChildren();
+        result();
+      };
   const controls = () => {
-    fieldset.disabled =
+    el("persist").disabled =
+      el("load").disabled =
+      el("forget").disabled =
+      fieldset.disabled =
       el("run").disabled =
       el("old").disabled =
       el("rerun").disabled =
@@ -299,7 +480,72 @@ export function studio(root: HTMLElement, download: FileSave) {
     el("cancel").disabled = !active;
     update();
   };
+
+  let records: RecordSet[] = [];
+  function storageFail() {
+    el("storage").textContent =
+      "無法儲存，請檢查瀏覽器權限及空間。可下載研究包保留目前結果。";
+  }
+  async function reload() {
+    try {
+      records = await listStudies();
+      el("records").innerHTML =
+        records
+          .map(({ plan: p, rows }, i) =>
+            option(
+              i,
+              i +
+                1 +
+                " · " +
+                p.model +
+                " · " +
+                p.steps +
+                " 步 · 種子 " +
+                p.seeds[0] +
+                " 起 · " +
+                rows.length +
+                "/" +
+                jobs(p).length +
+                " 列 · " +
+                matrix(p),
+            ),
+          )
+          .join("") || option("", "尚無紀錄");
+    } catch {
+      storageFail();
+    }
+  }
+  btn("list", reload);
+  btn("load", () => {
+    const v = records[Number(el("records").value)];
+    if (active || !v) return;
+    previous = last;
+    last = {
+      ...v,
+      rows: v.rows.slice(),
+      origin: "本機紀錄",
+      errors: new Map(),
+    };
+    fill(v.plan, last.origin);
+    el("persist").checked = true;
+    refresh();
+    controls();
+    notify("已載入 " + v.rows.length + " 列，可接續未完成的研究");
+  });
+  btn("forget", async () => {
+    const v = records[Number(el("records").value)];
+    if (!active && v && confirm("刪除此研究紀錄？")) {
+      try {
+        await forget(v.plan);
+        await reload();
+      } catch {
+        storageFail();
+      }
+    }
+  });
+  void reload();
   const stop = (msg: string) => {
+    if (el("persist").checked) void reload();
     active?.terminate();
     active = undefined;
     controls();
@@ -321,9 +567,10 @@ export function studio(root: HTMLElement, download: FileSave) {
       last = { plan, rows: [], errors: new Map(), origin };
     }
     const e = last!;
+    el("storage").textContent = "";
     e.errors.clear();
     const list = jobs(plan).filter(
-      (v) => !e.rows.some((r) => v.seed === r.seed && r.rain === v.rain),
+      (v) => !e.rows.some((r) => rowKey(v) === rowKey(r)),
     );
     const w = (active = worker());
     controls();
@@ -331,7 +578,9 @@ export function studio(root: HTMLElement, download: FileSave) {
     meter.max = jobs(plan).length;
     const next = () => {
       meter.value = e.rows.length + e.errors.size;
-      const v = list.shift();
+      let v = list.shift();
+      while (v && e.rows.some((a) => rowKey(a) === rowKey(v!)))
+        v = list.shift();
       if (!v) {
         stop("批次結束 · 成功 " + e.rows.length + "，失敗 " + e.errors.size);
         return;
@@ -345,20 +594,49 @@ export function studio(root: HTMLElement, download: FileSave) {
           v.seed +
           " · 雨量 " +
           v.rain +
+          "% · 突變率 " +
+          v.mutation +
           "%",
       );
-      w.onmessage = ({ data }) => {
+      const cell = v;
+      w.onmessage = async ({ data }) => {
         if (active !== w) return;
-        if (data.error) e.errors.set(key(v.seed, v.rain), data.error);
-        else e.rows.push(data.row);
+        if (data.error) e.errors.set(rowKey(cell), data.error);
+        else {
+          e.rows.push(data.row);
+          if (el("persist").checked) {
+            try {
+              const merged = await saveRows(plan, e.rows);
+              if (active !== w) return;
+              e.rows = merged;
+            } catch {
+              if (active !== w) return;
+              storageFail();
+              el("persist").checked = false;
+            }
+          }
+        }
         next();
       };
       w.onerror = () => {
         if (active === w) stop("運算中斷，已完成列可接續");
       };
-      w.postMessage({ ...v, plan });
+      w.postMessage({ ...cell, plan });
     };
-    next();
+    if (el("persist").checked)
+      saveRows(plan, e.rows)
+        .then((rows) => {
+          if (active !== w) return;
+          e.rows = rows;
+          next();
+        })
+        .catch(() => {
+          if (active !== w) return;
+          storageFail();
+          el("persist").checked = false;
+          next();
+        });
+    else next();
   }
   btn("run", () => launch());
   btn("resume", () => {
@@ -377,6 +655,7 @@ export function studio(root: HTMLElement, download: FileSave) {
     if (last) fill(last.plan, last.origin);
   });
   btn("reset", () => fill(initial));
+  btn("dual", () => fill({ ...initial, mutation: 4, mutation2: 8 }));
   btn("eight", () =>
     fill({
       ...initial,
@@ -406,9 +685,36 @@ export function studio(root: HTMLElement, download: FileSave) {
     try {
       if (f.size > 500000) throw Error("檔案超過 500 kB");
       const x = JSON.parse((await f.text()).replace(/^\uFEFF/, ""));
-      const p = check(x.studyPackage === 1 ? x.plan : x);
+      const p = check([1, 2].includes(x.studyPackage) ? x.plan : x);
       for (const seed of p.seeds) prepare(p, seed, p.rain[0]);
       if (!active) {
+        if (
+          !confirm(
+            "設定差異預覽（僅載入設定，結果需重新運算）\n" +
+              (x.engine === engineVersion ? engineVersion : "舊版或不同引擎") +
+              " · " +
+              p.version +
+              " → " +
+              initial.version +
+              "\n目前 " +
+              el("cost").textContent +
+              "\n匯入 " +
+              p.model +
+              " · " +
+              p.steps +
+              " 步 · " +
+              p.count +
+              " 隻 · 干預 " +
+              p.switchAt +
+              " · " +
+              p.edits.length +
+              " 筆編輯 · 種子 " +
+              p.seeds.join(",") +
+              " · " +
+              matrix(p),
+          )
+        )
+          return;
         fill(p, "匯入設定");
         notify("設定已載入，確認後重新運算");
       }
@@ -423,7 +729,9 @@ export function studio(root: HTMLElement, download: FileSave) {
   btn("bundle", () =>
     download(
       JSON.stringify({
-        studyPackage: 1,
+        studyPackage: 2,
+        engine: engineVersion,
+        summary: matrix(last!.plan),
         plan: last!.plan,
         csv: csv(last!),
         markdown: md(),
@@ -450,7 +758,7 @@ export function studio(root: HTMLElement, download: FileSave) {
         const source = last,
           response = await askLocal(prompt(q), signal);
         if (signal.aborted || last !== source) return;
-        const { seed, rain, metric, value } = lookup(
+        const { seed, rain, metric, value, mutation, n } = lookup(
           source.plan,
           source.rows,
           q,
@@ -462,10 +770,18 @@ export function studio(root: HTMLElement, download: FileSave) {
           " / " +
           rain +
           "% · " +
+          "突變率 " +
+          mutation +
+          "% · " +
           metrics[metric] +
+          " · " +
+          windows[metric] +
+          " · n=" +
+          (n ?? "—") +
           " · " +
           (value === null ? "缺少有效資料" : format(value));
         el("metric").value = metric;
+        el("rate").value = String(mutation);
         if (rain !== last.plan.rain[0]) el("arm").value = String(rain);
         result();
         return;
@@ -485,12 +801,14 @@ export function studio(root: HTMLElement, download: FileSave) {
         "% · " +
         d.seeds +
         " 種子 × " +
-        d.rain.length +
+        d.rain.length * (d.mutations?.length ?? 1) +
         " 情境 × " +
         d.steps +
         " 步，共 " +
-        d.seeds * d.rain.length * d.steps +
-        " 步。請先核對。";
+        d.seeds * d.rain.length * (d.mutations?.length ?? 1) * d.steps +
+        " 步。" +
+        matrix(toPlan(d)) +
+        (d.confirmSteps ? "。請確認步數，預設 2000 步。" : "。請先核對。");
       el("apply").hidden = false;
     } catch (e) {
       if (!signal.aborted)
@@ -517,6 +835,7 @@ export function studio(root: HTMLElement, download: FileSave) {
   controls();
   return () => {
     active?.terminate();
+    active = undefined;
     done();
     controller?.abort();
   };

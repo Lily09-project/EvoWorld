@@ -1,7 +1,7 @@
 name: Test and publish
 on:
   push:
-    branches: [main, develop/v1.6.0]
+    branches: [main, develop/unified]
   pull_request:
   workflow_dispatch:
 
@@ -39,6 +39,7 @@ jobs:
           fi
       - run: node scripts/smoke.mjs
       - run: node scripts/studio.mjs
+      - run: node scripts/societyUI.mjs
       - run: node scripts/ecology.mjs
       - run: node scripts/insights.mjs
       - run: node scripts/lineage.mjs

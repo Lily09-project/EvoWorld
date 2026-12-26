@@ -1,5 +1,9 @@
 # EvoWorld 效能與測試範圍
 
+## 統一計畫量測
+
+相同種子 2048、每輪 20 萬步、三輪中位。120 隻單步 P95 從 0.0376 到 0.0371 ms，堆積增量從 1573 到 1575 KiB。500 隻從 0.0382 到 0.0379 ms、1500 到 1502 KiB。新舊抽樣摘要一致。Chrome 159 面板 50 次重開，P95 中位 6.4 ms，切換 33.1 ms，監聽器維持 126，回收後主頁增幅約 0.71%。空白頁約 30 Hz，無法確認 60 Hz 目標。重測用 node scripts/engineTiming.mjs ../.local/baseU/src/engine.ts（先將基準 ca6e49c 匯出到 .local/baseU）、node scripts/panelTiming.mjs 與 node scripts/frameTiming.mjs。
+
 ## v1.6.0
 
 Chrome 159 首輪開關決策面板 50 次。頁面 GC 後堆積增幅 0.72%，事件監聽器 125 → 125，重開 P95 12.7 ms。Node 神經單步 120 隻 P95 0.69 ms，500 隻 2.89 ms。瀏覽器堆積不含 Worker。測試見 scripts/brain-stress.mjs。

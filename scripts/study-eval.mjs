@@ -5,6 +5,9 @@ import assert from "node:assert/strict";
 const measures = ["population", "births", "extinct", "survival", "speed"];
 const names = ["期末隻數", "出生數", "滅絕比例", "存活率", "速度"];
 const row = {
+  version: initial.version,
+  mutation: 8,
+  n500: 120,
   seed: 2048,
   rain: 50,
   population: 172,
@@ -106,6 +109,14 @@ for (let i = 0; i < 10; i++) {
       question,
       (r) =>
         assert.deepEqual(lookup(initial, [row], question, r), {
+          n: missing
+            ? null
+            : metric === "survival"
+              ? 120
+              : metric === "speed"
+                ? 172
+                : 1,
+          mutation: 8,
           seed,
           rain: 50,
           metric,
@@ -113,6 +124,39 @@ for (let i = 0; i < 10; i++) {
         }),
     ]);
   }
+}
+for (let i = 0; i < 5; i++) {
+  const low = i + (held ? 7 : 1),
+    high = low + 7;
+  const question =
+    (held ? "請統計正常與一半降雨，使用 " : "正常和一半雨量，分別用 ") +
+    low +
+    "% 和 " +
+    high +
+    "% 突變率，比較 30 組種子的" +
+    names[i];
+  cases.push([
+    "interaction",
+    question,
+    (r) => {
+      const x = fromModel(question, r);
+      assert.deepEqual(x, {
+        version: 1,
+        rain: [100, 50],
+        steps: 2000,
+        confirmSteps: true,
+        mutations: [low, high],
+        seeds: 30,
+        metric: measures[i],
+      });
+    },
+  ]);
+  for (const [kind, q] of [
+    ["ambiguous", question + "，或 " + (i + 10) + " 組種子"],
+    ["over", question + "，各 " + (50000 + i) + " 步"],
+    ["incomplete", question.replace(low + "% 和 ", "")],
+  ])
+    cases.push([kind, q, (r) => assert.throws(() => fromModel(q, r))]);
 }
 for (let round = 1; round <= 3; round++) {
   const time = [],
@@ -143,7 +187,21 @@ for (let round = 1; round <= 3; round++) {
   }
   time.sort((a, b) => a - b);
   console.log(
-    JSON.stringify({ round, totals, p50: time[29], p95: time[56], errors }),
+    JSON.stringify({
+      round,
+      totals,
+      parse: ((totals.setup ?? 0) + (totals.interaction ?? 0)) / 25,
+      reject:
+        ((totals.ambiguous ?? 0) +
+          (totals.over ?? 0) +
+          (totals.incomplete ?? 0) +
+          (totals.blocked ?? 0) +
+          (totals.clarify ?? 0)) /
+        35,
+      p50: time[39],
+      p95: time[75],
+      errors,
+    }),
   );
   if (errors.length) process.exitCode = 1;
 }

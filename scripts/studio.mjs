@@ -104,6 +104,7 @@ try {
     for (const [i, row] of csv.entries())
       for (const [j, v] of row.split(",").entries()) {
         if (j === 2) assert.equal(v, "ok");
+        else if (!(fields[j] in refs[i]) || fields[j] === "version") continue;
         else if (v === "") assert.equal(refs[i][fields[j]], null);
         else max = Math.max(max, Math.abs(refs[i][fields[j]] - Number(v)));
       }
@@ -145,6 +146,7 @@ try {
     buffer: Buffer.from("{}"),
   });
   await q("sstatus").filter({ hasText: "設定未變更" }).waitFor();
+  page.once("dialog", (d) => d.accept());
   await q("sfile").setInputFiles({
     name: "good.json",
     mimeType: "application/json",

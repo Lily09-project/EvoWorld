@@ -1,0 +1,52 @@
+dialog:has(.society) {
+  width: min(680px, 96vw);
+}
+.society fieldset {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(145px, 100%), 1fr));
+  gap: 10px;
+  padding: 14px;
+  margin: 12px 0;
+  border: 1px solid var(--stroke);
+  border-radius: 12px;
+  min-width: 0;
+}
+.society fieldset label {
+  margin: 0;
+  min-width: 0;
+}
+.society select {
+  display: block;
+  width: 100%;
+  padding: 10px;
+  margin-top: 6px;
+  border: 1px solid #bccbbe;
+  border-radius: 8px;
+  font: inherit;
+}
+.society table {
+  width: 100%;
+  table-layout: fixed;
+  white-space: normal;
+  font-size: 14px;
+}
+.society :is(th, td) {
+  overflow-wrap: anywhere;
+  white-space: normal;
+  text-align: left;
+  padding: 8px 4px;
+  border-bottom: 1px solid var(--stroke);
+}
+.society details {
+  margin: 14px 0;
+}
+.society button[hidden] {
+  display: none;
+}
+.society button {
+  display: inline-flex;
+}
+#runSociety {
+  background: #20594a;
+  color: white;
+}

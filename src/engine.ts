@@ -564,7 +564,12 @@ export function ledger(id: number) {
     loss: 0,
   };
 }
-export function step(w: World, trace?: ReturnType<typeof ledger>) {
+export type StepObserver = {
+  escape(a: Animal, cost: number): void;
+  steer(w: World, hunts: ReturnType<typeof steer>): void;
+  forage(a: Animal, distance: number): void;
+};
+export function step(w: World, trace?: ReturnType<typeof ledger>, observer?: StepObserver) {
   if (!w.animals.length || w.animals.length >= LIMIT) return;
   const tick = ++w.tick,
     seed = w.config.seed;
@@ -603,7 +608,8 @@ export function step(w: World, trace?: ReturnType<typeof ledger>) {
   }
   const observed = trace ? w.animals.find((a) => a.id === trace.id) : undefined;
   const initial = observed?.energy;
-  const hunt = w.ecology ? steer(w) : undefined;
+  const hunt = w.ecology ? steer(w, observer?.escape) : undefined;
+  if (hunt) observer?.steer(w, hunt);
   if (trace && observed) trace.escape += initial! - observed.energy;
   for (const a of w.animals) {
     if (t) a.angle = heading(a.angle);
@@ -619,6 +625,7 @@ export function step(w: World, trace?: ReturnType<typeof ledger>) {
       a.blocked = !pass;
     }
     if (pass) {
+      if (observer && a.target >= 0) observer.forage(a, Math.hypot(x - a.x, y - a.y));
       a.x = x;
       a.y = y;
     } else {

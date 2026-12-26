@@ -85,7 +85,8 @@ export function editor(
   const el = (id: string) => root.querySelector<HTMLInputElement>("#st" + id)!;
   const canvas = root.querySelector("canvas")!;
   let edits: Edit[] = [],
-    future: Edit[] = [];
+    future: Edit[][] = [],
+    history: number[] = [];
   const refresh = () => {
     try {
       const p = read();
@@ -119,13 +120,14 @@ export function editor(
         el(k).value = String(v);
       cost();
     };
-  const apply = (e: Edit) => {
-    const p = check({ ...read(), edits: [...edits, e] });
+  const apply = (batch: Edit[]) => {
+    const p = check({ ...read(), edits: [...edits, ...batch] });
     for (const s of p.seeds) prepare(p, s, p.rain[0]);
-    edits.push(e);
+    history.push(batch.length);
+    edits.push(...batch);
     update();
   };
-  el("paint").onclick = () => {
+  const paint = (cells?: number[]) => {
     const n = (key: string) => el(key).valueAsNumber;
     const x = n("x"),
       y = n("y"),
@@ -142,38 +144,74 @@ export function editor(
         )
       )
         throw Error("請輸入格內整數座標");
-      apply({
-        tool,
-        cell: y * 160 + x,
-        ...(tool === "個體"
-          ? {
-              gene: {
-                name: el("name").value,
-                speed: n("speed"),
-                sight: n("sight"),
-                threshold: n("threshold"),
-                turn: n("turn"),
-              },
-            }
-          : {}),
-      });
+      apply(
+        (cells ?? [y * 160 + x]).map((cell) => ({
+          tool,
+          cell,
+          ...(tool === "個體"
+            ? {
+                gene: {
+                  name: el("name").value,
+                  speed: n("speed"),
+                  sight: n("sight"),
+                  threshold: n("threshold"),
+                  turn: n("turn"),
+                },
+              }
+            : {}),
+        })),
+      );
       future = [];
     } catch (e) {
       el("edited").textContent = String(e);
     }
   };
-  canvas.onclick = (e) => {
+  el("paint").onclick = () => paint();
+  let stroke: Set<number> | undefined;
+  let last: number | undefined;
+  const point = (e: PointerEvent) => {
+    if (!stroke) return;
     const box = canvas.getBoundingClientRect();
-    el("x").value = String(
-      Math.floor(((e.clientX - box.left) * 160) / box.width),
-    );
-    el("y").value = String(
-      Math.floor(((e.clientY - box.top) * 100) / box.height),
-    );
-    el("paint").click();
+    const x = Math.floor(((e.clientX - box.left) * 160) / box.width),
+      y = Math.floor(((e.clientY - box.top) * 100) / box.height);
+    if (x < 0 || x >= 160 || y < 0 || y >= 100) return;
+    if (last !== undefined && el("brush").value === "個體") return;
+    const ox = last === undefined ? x : last % 160,
+      oy = last === undefined ? y : Math.floor(last / 160);
+    const n = Math.max(1, Math.abs(x - ox), Math.abs(y - oy));
+    for (let i = 1; i <= n; i++)
+      stroke.add(
+        Math.round(oy + ((y - oy) * i) / n) * 160 +
+          Math.round(ox + ((x - ox) * i) / n),
+      );
+    last = y * 160 + x;
+    el("x").value = String(x);
+    el("y").value = String(y);
+    el("edited").textContent = "筆刷 · " + stroke.size + " 格";
+  };
+  canvas.onpointerdown = (e) => {
+    if (!e.isPrimary || e.button !== 0 || el("paint").matches(":disabled"))
+      return;
+    canvas.setPointerCapture(e.pointerId);
+    stroke = new Set();
+    last = undefined;
+    point(e);
+  };
+  canvas.onpointermove = (e) => {
+    if (e.isPrimary) point(e);
+  };
+  canvas.onpointerup = (e) => {
+    if (!stroke || !e.isPrimary) return;
+    point(e);
+    if (stroke.size && !el("paint").matches(":disabled")) paint([...stroke]);
+    stroke = undefined;
+  };
+  canvas.onpointercancel = () => {
+    stroke = undefined;
+    refresh();
   };
   el("undo").onclick = () => {
-    if (edits.length) future.push(edits.pop()!);
+    if (edits.length) future.push(edits.splice(-(history.pop() ?? 1)));
     update();
   };
   el("redo").onclick = () => {
@@ -187,7 +225,8 @@ export function editor(
     }
   };
   el("empty").onclick = () => {
-    future.push(...edits.reverse());
+    if (edits.length) future.push(edits);
+    history = [];
     edits = [];
     update();
   };
@@ -196,6 +235,7 @@ export function editor(
     get: () => edits,
     set: (items: Edit[]) => {
       edits = items.slice();
+      history = items.map(() => 1);
       future = [];
     },
   };
@@ -205,6 +245,7 @@ export function inspect(
   p: Plan,
   seed: number,
   rain: number,
+  mutation = p.mutation,
 ) {
   const job = worker();
   let serial = 0,
@@ -214,7 +255,11 @@ export function inspect(
     seed +
     " / 雨量 " +
     rain +
-    '%</h3><div class="stgrid"><div><canvas width="640" height="400" aria-label="事件世界快照"></canvas><p role="status">重建檢查點…</p></div><div><label>事件時間軸<select id="sttimeline"></select></label><label>指定步數<input type="number" id="sttick" value="' +
+    "% · 突變率 " +
+    mutation +
+    "% · 截止步 " +
+    p.steps +
+    '</h3><div class="stgrid"><div><canvas width="640" height="400" aria-label="事件世界快照"></canvas><p role="status">重建檢查點…</p></div><div><label>事件時間軸<select id="sttimeline"></select></label><label>指定步數<input type="number" id="sttick" value="' +
     p.steps +
     '"></label><div class="stline"><button id="stseek">跳轉</button><select id="stsize" aria-label="輸出畫幅"><option>640x400</option><option>1280x800</option><option>1600x1000</option><option>1080x1080</option><option>1920x1080</option><option>1080x1920</option></select><button id="stpng" disabled>匯出 PNG</button><button id="ststop">關閉重播</button></div><p>橙色為出生速度 ≥ 8 的快速組，藍色為慢速組。選取家系後以紅圈標示後代。</p></div></div><div id="stbins"></div>';
   const el = (id: string) => root.querySelector<HTMLInputElement>("#st" + id)!;
@@ -224,7 +269,14 @@ export function inspect(
   const seek = (target: number) => {
     el("png").disabled = true;
     status.textContent = "重播中…";
-    job.postMessage({ plan: p, seed, rain, target, serial: ++serial });
+    job.postMessage({
+      plan: p,
+      seed,
+      rain,
+      mutation,
+      target,
+      serial: ++serial,
+    });
   };
   el("seek").onclick = () => seek(el("tick").valueAsNumber);
   el("stop").onclick = () => {
@@ -249,7 +301,7 @@ export function inspect(
       400 * scale,
     );
     a.href = copy.toDataURL();
-    a.download = "study-" + seed + "-" + rain + ".png";
+    a.download = "study-" + seed + "-" + rain + "-" + mutation + ".png";
     a.click();
   };
   timeline.onchange = () => {
@@ -285,7 +337,9 @@ export function inspect(
           0,
           "編輯 " + (i + 1) + " " + e.tool + " 格 " + e.cell,
         ]),
-        [p.switchAt, "降雨干預"],
+        ...(p.switchAt <= w.tick
+          ? [[p.switchAt, "降雨干預"] as [number, string]]
+          : []),
         [w.tick, w.animals.length ? "期末" : "滅絕"],
       ];
       if (w.env)
@@ -303,13 +357,16 @@ export function inspect(
     }
     draw(canvas, w, focus);
     el("png").disabled = false;
-    const bins = groups(all, w.tick, p.switchAt);
-    const longer = groups(all, w.tick, p.switchAt, 2000);
+    const end = w.animals.length ? w.tick : el("tick").valueAsNumber;
+    const bins = groups(all, end, p.switchAt);
+    const longer = new Map(
+      groups(all, end, p.switchAt, 2000).map((b) => [b.key, b]),
+    );
     el("bins").innerHTML =
-      '<h3>世代與策略 · 同一步末狀態</h3><p>出生後滿 500 步的批次才納入存活與子代分母，觀察不足另列。原引擎最早於 600 步繁殖，因此前 500 步子代數為零。各分類重疊，請勿相加。</p><div class="stscroll"><table><thead><tr><th>組別</th><th>有效</th><th>存活率</th><th>500 步平均子代</th><th>2,000 步平均子代（有效）</th><th>觀察不足</th><th>現存</th></tr></thead><tbody>' +
+      '<h3>世代與策略 · 同一步末狀態</h3><p>出生後滿 500 步的批次才納入存活與子代分母，觀察不足另列。原引擎最早於 600 步繁殖，因此前 500 步子代數為零。各分類重疊，請勿相加。</p><div class="stscroll"><table><thead><tr><th>組別</th><th>有效</th><th>存活率</th><th>2,000 步平均子代（有效）</th><th>歷史 · 500 步平均子代</th><th>觀察不足</th><th>現存</th></tr></thead><tbody>' +
       bins
         .map(
-          (b, i) =>
+          (b) =>
             "<tr><td>" +
             (b.key.startsWith("家系")
               ? '<button data-family="' +
@@ -323,12 +380,11 @@ export function inspect(
             "</td><td>" +
             format(b.survival) +
             "</td><td>" +
-            format(b.fertility) +
-            "</td><td>" +
-            format(longer[i].fertility) +
+            format(longer.get(b.key)?.fertility ?? null) +
             "（" +
-            longer[i].n +
-            "）" +
+            (longer.get(b.key)?.n ?? 0) +
+            "）</td><td>" +
+            format(b.fertility) +
             "</td><td>" +
             b.partial +
             "</td><td>" +

@@ -80,7 +80,7 @@ export function canBreed(a: Animal, age: number) {
 type Chase = { hunter: Animal; prey: Animal; d: number };
 const distance = (a: Animal, b: Animal) => (a.x - b.x) ** 2 + (a.y - b.y) ** 2;
 // Sensor radius is at most 12. Each hunt therefore needs only nine bins.
-export function steer(w: World) {
+export function steer(w: World, onEscape?: (a: Animal, cost: number) => void) {
   const bins = new Map<number, Animal[]>();
   const bin = (a: Animal) => Math.floor(a.x / 12) + 16 * Math.floor(a.y / 12);
   for (const a of w.animals)
@@ -139,6 +139,7 @@ export function steer(w: World) {
     a.angle = Math.atan2(a.y - hunter.y, a.x - hunter.x);
     a.v = a.speed * 1.1;
     a.target = -1;
+    onEscape?.(a, Math.min(a.energy, 2 / DAY));
     spend(w, a, 2 / DAY);
     w.ecology!.escapes++;
   }

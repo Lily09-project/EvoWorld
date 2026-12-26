@@ -13,12 +13,13 @@ import { climate } from "./climate.ts";
 import { terrain, zone } from "./terrain.ts";
 import { copyWorld } from "./archive.ts";
 
-export const version = "study/1";
+export const version = "study/2";
 export type Brush = "草地" | "森林" | "乾地" | "食物" | "移除" | "個體";
 export type Template = Genes & { name: string };
 export type Edit = { cell: number; tool: Brush; gene?: Template };
 export type Plan = {
-  version: typeof version;
+  version: typeof version | "study/1";
+  mutation2?: number;
   model: "classic" | "seasonal" | "neural";
   seeds: number[];
   rain: number[];
@@ -45,12 +46,51 @@ export const metrics = {
   extinct: "滅絕比例",
   speed: "期末平均速度性狀",
   survival: "500 步存活率",
-  fertility: "500 步平均子代",
+  fertility: "歷史 · 500 步平均子代（最早 600 步繁殖）",
   offspring: "2,000 步平均子代",
   fast: "快速組存活率",
   slow: "慢速組存活率",
 };
 export type Metric = keyof typeof metrics;
+export const engineVersion = "evo/1.6";
+export function levels(p: Plan) {
+  return p.mutation2 === undefined ? [p.mutation] : [p.mutation, p.mutation2];
+}
+export function jobs(p: Plan) {
+  return p.seeds.flatMap((seed) =>
+    levels(p).flatMap((mutation) =>
+      p.rain.map((rain) => ({ seed, rain, mutation })),
+    ),
+  );
+}
+export const windows: Record<Metric, string> = {
+  population: "期末 · 每次實驗",
+  births: "全程累計 · 每次實驗",
+  extinct: "期末 · 每次實驗",
+  speed: "期末 · 存活個體",
+  survival: "出生後 500 步 · 完整觀察個體",
+  fertility: "出生後 500 步 · 完整觀察個體",
+  offspring: "出生後 2,000 步 · 完整觀察個體",
+  fast: "出生後 500 步 · 速度 ≥ 8",
+  slow: "出生後 500 步 · 速度 < 8",
+};
+export function denominator(row: Row, m: Metric) {
+  switch (m) {
+    case "speed":
+      return row.population;
+    case "survival":
+    case "fertility":
+      return row.n500;
+    case "offspring":
+      return row.n2000;
+    case "fast":
+      return row.nFast;
+    case "slow":
+      return row.nSlow;
+    default:
+      return 1;
+  }
+}
 export const templates: Template[] = [
   { name: "迅捷", speed: 12, sight: 4, threshold: 80, turn: 0.3 },
   { name: "遠視", speed: 6, sight: 10, threshold: 86, turn: 0.2 },
@@ -67,8 +107,15 @@ const bounded = (x: number, min: number, max: number, integer = true) =>
 export function check(input: unknown): Plan {
   const p = input as Plan;
   ensure(
-    p?.version === version &&
-      Object.keys(p).sort().join() === Object.keys(initial).sort().join(),
+    (p?.version === version || p?.version === "study/1") &&
+      Object.keys(p).sort().join() ===
+        Object.keys(
+          p.version === version && p.mutation2 !== undefined
+            ? { ...initial, mutation2: 0 }
+            : initial,
+        )
+          .sort()
+          .join(),
     "設定版本或欄位不符",
   );
   ensure(["classic", "seasonal", "neural"].includes(p.model), "未知模型");
@@ -93,9 +140,11 @@ export function check(input: unknown): Plan {
     "步數 1～100000、族群 1～500、突變率 0～100%，干預步須小於總步數",
   );
   ensure(
-    p.steps * p.seeds.length * p.rain.length <= 5000000,
-    "總工作量上限 500 萬步",
+    p.mutation2 === undefined ||
+      (bounded(p.mutation2, 0, 100) && p.mutation2 > p.mutation),
+    "第二突變率須為 0～100 的整數，且高於第一突變率",
   );
+  ensure(p.steps * jobs(p).length <= 5000000, "總工作量上限 500 萬步");
   ensure(Array.isArray(p.edits) && p.edits.length <= 512, "最多 512 次編輯");
   const names = new Map<string, string>();
   let count = p.count;
@@ -271,20 +320,41 @@ export function groups(
   }));
 }
 export type Row = {
+  version: Plan["version"];
+  mutation: number;
+  n500: number;
+  n2000: number;
+  nFast: number;
+  nSlow: number;
+  end: number;
   seed: number;
   rain: number;
   tick: number;
   partial: number;
 } & Record<Metric, number | null>;
-export function run(p: Plan, seed: number, rain: number): Row {
-  const w = prepare(p, seed, rain),
+export function run(
+  p: Plan,
+  seed: number,
+  rain: number,
+  mutation = p.mutation,
+): Row {
+  ensure(levels(p).includes(mutation), "突變率不在設定中");
+  const w = prepare({ ...p, mutation }, seed, rain),
     initialCount = w.animals.length;
   progress(w, p, rain, p.steps);
   const all = [...w.animals, ...w.dead],
     population = w.animals.length;
   const list = groups(all, p.steps, p.switchAt);
   const { partial, survival, fertility } = list[0];
+  const long = groups(all, p.steps, p.switchAt, 2000)[0];
   return {
+    version: p.version,
+    mutation,
+    n500: list[0].n,
+    n2000: long.n,
+    nFast: list.find((b) => b.key === "快速")?.n ?? 0,
+    nSlow: list.find((b) => b.key === "慢速")?.n ?? 0,
+    end: p.steps,
     seed,
     rain,
     tick: w.tick,
@@ -297,20 +367,41 @@ export function run(p: Plan, seed: number, rain: number): Row {
       : null,
     survival,
     fertility,
-    offspring: groups(all, p.steps, p.switchAt, 2000)[0].fertility,
+    offspring: long.fertility,
     fast: list.find((b) => b.key === "快速")?.survival ?? null,
     slow: list.find((b) => b.key === "慢速")?.survival ?? null,
   };
 }
-export function pairs(p: Plan, rows: Row[], r: number, m: Metric) {
+export function pairs(
+  p: Plan,
+  rows: Row[],
+  r: number,
+  m: Metric,
+  mutation = p.mutation,
+) {
   return p.seeds.map((seed) => {
     const value = (rain: number) =>
-      rows.find((a) => a.seed === seed && a.rain === rain)?.[m] ?? null;
+      rows.find(
+        (a) =>
+          a.version === p.version &&
+          a.mutation === mutation &&
+          a.seed === seed &&
+          a.rain === rain,
+      )?.[m] ?? null;
     const a = value(p.rain[0]),
       b = value(r);
     return { seed, a, b, diff: a === null || b === null ? null : b - a };
   });
 }
+export function interaction(p: Plan, rows: Row[], r: number, m: Metric) {
+  ensure(p.mutation2 !== undefined, "交互作用需兩種突變率");
+  const high = pairs(p, rows, r, m, p.mutation2);
+  return pairs(p, rows, r, m).map(({ seed, diff: a }, i) => {
+    const b = high[i].diff;
+    return { seed, a, b, diff: a === null || b === null ? null : b - a };
+  });
+}
+const intervals = new Map<string, number[]>();
 function quantile(xs: number[], q: number) {
   const pos = (xs.length - 1) * q,
     i = Math.floor(pos);
@@ -326,7 +417,9 @@ export function statistics(values: number[]) {
       ? Math.sqrt(xs.reduce((s, x) => s + (x - mean) ** 2, 0) / (n - 1))
       : null;
   let ci: number[] | null = null;
-  if (n >= 20) {
+  const key = JSON.stringify(xs);
+  if (n >= 20 && intervals.has(key)) ci = intervals.get(key)!.slice();
+  else if (n >= 20) {
     const means = Array.from({ length: 10000 }, (_, i) => {
       let sum = 0;
       for (let j = 0; j < n; j++)
@@ -334,6 +427,8 @@ export function statistics(values: number[]) {
       return sum / n;
     }).sort((a, b) => a - b);
     ci = [quantile(means, 0.025), quantile(means, 0.975)];
+    if (intervals.size >= 128) intervals.delete(intervals.keys().next().value!);
+    intervals.set(key, ci.slice());
   }
   return {
     mean,
