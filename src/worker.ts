@@ -78,7 +78,11 @@ function restore(next: Log, seek = false) {
   speed = 0;
   fraction = 0;
 }
-function saveBranch() {
+// Tells the page when a different world took over, so its autosave starts a new record.
+let world = 0;
+function saveBranch(rewind = false) {
+  self.postMessage({ auto: log, world });
+  if (!rewind) world++;
   archives.push(structuredClone(log));
   if (archives.length > 12) archives.shift();
 }
@@ -234,7 +238,7 @@ self.onmessage = ({ data: m }) => {
         break;
       case "seek": {
         const at = Math.min(log.tick, m.tick);
-        saveBranch();
+        saveBranch(true);
         restore(
           {
             ...log,
@@ -270,7 +274,7 @@ self.onmessage = ({ data: m }) => {
         self.postMessage({ save: log, slot: m.slot });
         break;
       case "auto":
-        self.postMessage({ auto: log });
+        self.postMessage({ auto: log, world });
         break;
       case "load":
         validate(m.log);

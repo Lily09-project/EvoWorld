@@ -79,7 +79,7 @@ export function studio(root: HTMLElement, download: FileSave) {
  <div class="stline"><button id="sreset">重設</button><button id="sdual">雙因子範例</button><button id="seight">八情境</button><button id="sthirty">30 組種子</button><button id="simport">匯入設定</button><input id="sfile" type="file" accept=".json" hidden><button id="sconfig">下載設定</button></div>
  <details id="seditor"><summary>初始世界與個體模板</summary><div id="sworld"></div></details>
  </fieldset>
- <article><label><input type="checkbox" id="spersist">保留完成列到此裝置</label><div class="stline"><label>已儲存的研究<select id="srecords"></select></label><button id="sload">載入紀錄</button><button id="sforget">刪除紀錄</button><button id="slist">重新整理清單</button></div><p role="status" id="sstorage"></p><strong id="scost"></strong><p id="sstatus" role="status"></p><progress value="0" max="1"></progress>
+ <article><label><input type="checkbox" id="spersist">保留完成列到此裝置</label><div class="stline"><label>已儲存的研究<select id="srecords"></select></label><button id="sload">載入紀錄</button><button id="sforget">刪除紀錄</button><button id="slist">重新整理清單</button><button id="srescue" hidden>匯出無法讀取的紀錄</button></div><p role="status" id="sstorage"></p><strong id="scost"></strong><p id="sstatus" role="status"></p><progress value="0" max="1"></progress>
  <div class="stline"><button id="srun" class="primary">確認並執行</button><button id="scancel" disabled>取消</button><button id="sresume">重試或接續</button><button id="sold">切換前次報告</button></div></article>
  <article id="soutput" hidden><h3>02　配對結果</h3><small id="scontext"></small>
  <div class="stline"><label>實驗雨量<select id="sarm"></select></label><label>突變率<select id="srate"></select></label><label>指標<select id="smetric">${Object.entries(
@@ -481,14 +481,21 @@ export function studio(root: HTMLElement, download: FileSave) {
     update();
   };
 
-  let records: RecordSet[] = [];
+  let records: RecordSet[] = [],
+    unreadable: unknown[] = [];
   function storageFail() {
     el("storage").textContent =
       "無法儲存，請檢查瀏覽器權限及空間。可下載研究包保留目前結果。";
   }
   async function reload() {
     try {
-      records = await listStudies();
+      ({ records, unreadable } = await listStudies());
+      el("rescue").hidden = !unreadable.length;
+      if (unreadable.length)
+        el("storage").textContent =
+          "有 " +
+          unreadable.length +
+          " 份紀錄來自其他版本或已損壞，未列入清單，也不會刪除。可匯出原始資料備份。";
       el("records").innerHTML =
         records
           .map(({ plan: p, rows }, i) =>
@@ -516,6 +523,9 @@ export function studio(root: HTMLElement, download: FileSave) {
     }
   }
   btn("list", reload);
+  btn("rescue", () =>
+    download(JSON.stringify(unreadable, null, 2), "study-unreadable.json"),
+  );
   btn("load", () => {
     const v = records[Number(el("records").value)];
     if (active || !v) return;
@@ -530,7 +540,12 @@ export function studio(root: HTMLElement, download: FileSave) {
     el("persist").checked = true;
     refresh();
     controls();
-    notify("已載入 " + v.rows.length + " 列，可接續未完成的研究");
+    notify(
+      "已載入 " +
+        v.rows.length +
+        " 列，可接續未完成的研究" +
+        (v.lost ? "。另有 " + v.lost + " 列損壞，接續時會重新計算" : ""),
+    );
   });
   btn("forget", async () => {
     const v = records[Number(el("records").value)];

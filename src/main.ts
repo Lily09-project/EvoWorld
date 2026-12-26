@@ -9,7 +9,16 @@ import { chance, forkRain, summaryHtml } from "./analysis.ts";
 import "./style.css";
 import "./theme";
 import "./view";
-import { localWorld, showSlots } from "./storage.ts";
+import {
+  autoSaves,
+  keepAuto,
+  newRun,
+  saveSlot,
+  separate,
+  showSlots,
+  worthKeeping,
+  type AutoSave,
+} from "./storage.ts";
 import {
   createIcons,
   createElement,
@@ -38,7 +47,7 @@ import {
 import { clamp, cost, DAY, defaults } from "./engine.ts";
 import type { Animal, Config } from "./engine.ts";
 import type { Frame, Log } from "./session.ts";
-import { creature, draw, unit } from "./art.ts";
+import { creature, draw, onScenery, unit } from "./art.ts";
 
 const get = (id: string) => document.getElementById(id)!;
 const canvas = (id: string) => get(id) as HTMLCanvasElement;
@@ -47,11 +56,17 @@ const dialog = document.querySelector("dialog")!;
 const worker = new Worker(new URL("./worker.ts", import.meta.url), {
   type: "module",
 });
-const previousSession = localWorld().catch(() => undefined);
-let storageEnabled = true;
+let run = newRun(),
+  kept: { log: Log; world: number } | undefined;
+let storageEnabled = true,
+  lastAuto = "",
+  // Moved to resumed once the worker accepts the record, never on a failed load.
+  resuming: AutoSave | undefined,
+  resumed: AutoSave | undefined,
+  seenSlot: Log | undefined;
 setInterval(() => {
   if (storageEnabled && state?.tick) send("auto");
-}, 15000);
+}, 5000);
 const send = (type: string, data: object = {}) =>
   worker.postMessage({ type, ...data });
 const buttons = (selector: string) =>
@@ -170,6 +185,7 @@ get("png").onclick = () => {
 const reduced = window.matchMedia("(prefers-reduced-motion: reduce)");
 let received = 0,
   lastPanel = 0;
+onScenery(paint);
 const schedule = frameScheduler(
   () => !!state?.speed && !reduced.matches && !document.hidden,
   paint,
@@ -446,7 +462,7 @@ function render() {
     bars("genes", true);
     get("legend").innerHTML =
       state.worlds.length > 1
-        ? '● A 島　<span style="color:#ac5421;float:none">● B 島</span>'
+        ? '● A 島　<span class="island-b">● B 島</span>'
         : "● A 島";
   }
 }
@@ -603,13 +619,23 @@ worker.onmessage = ({ data }) => {
     return;
   }
   if (data.auto) {
-    localWorld(data.auto).catch(() => {
+    const log: Log = data.auto;
+    if (!storageEnabled) return;
+    const mark = JSON.stringify([log.config, log.tick, log.commands.length]);
+    // An idle tab must not look like the latest session.
+    if (mark === lastAuto || !worthKeeping(log)) return;
+    lastAuto = mark;
+    if (kept && separate(kept.log, log, data.world !== kept.world))
+      run = newRun();
+    kept = { log, world: data.world };
+    keepAuto(run, log, resumed).catch(() => {
       storageEnabled = false;
       tip("無法自動存檔，請下載 JSON 保留進度。");
     });
     return;
   }
   if (data.error) {
+    resuming = undefined;
     get("history").removeAttribute("disabled");
     tip(data.error);
     return;
@@ -619,8 +645,14 @@ worker.onmessage = ({ data }) => {
     return;
   }
   if (data.slot) {
-    localWorld(data.save, data.slot)
-      .then(() => tip("已儲存至此裝置"))
+    saveSlot(data.slot, data.save, seenSlot)
+      .then((saved) =>
+        tip(
+          saved
+            ? "已儲存至此裝置"
+            : "這個位置剛被其他分頁更新，沒有覆寫。請重新開啟歷史確認。",
+        ),
+      )
       .catch(() => tip("無法儲存，請下載 JSON。"))
       .finally(() => get("history").removeAttribute("disabled"));
     return;
@@ -642,6 +674,8 @@ worker.onmessage = ({ data }) => {
     return list;
   });
   if (data.worlds[0].reset) {
+    if (resuming) resumed = resuming;
+    resuming = undefined;
     focus(0);
     fit();
     side = 0;
@@ -930,11 +964,47 @@ get("new").onclick = () => {
   };
 };
 const welcomeKey = "evoworld-start-seen";
-try {
-  get("start-here").hidden = localStorage.getItem(welcomeKey) === "yes";
-} catch {
-  get("start-here").hidden = false;
+function showWelcome() {
+  try {
+    get("start-here").hidden = localStorage.getItem(welcomeKey) === "yes";
+  } catch {
+    get("start-here").hidden = false;
+  }
 }
+const describe = ({ log, savedAt }: AutoSave) =>
+  "種子 " +
+  log.config.seed +
+  " · 第 " +
+  (log.tick / DAY).toFixed(1) +
+  " 天" +
+  (savedAt
+    ? " · " +
+      new Date(savedAt).toLocaleString("zh-TW", {
+        month: "numeric",
+        day: "numeric",
+        hour: "2-digit",
+        minute: "2-digit",
+        hour12: false,
+      })
+    : "");
+function resume(record: AutoSave) {
+  resuming = record;
+  send("load", { log: record.log });
+  get("resume-here").hidden = true;
+}
+autoSaves()
+  .catch((): AutoSave[] => [])
+  .then(([latest]) => {
+    if (!latest) return showWelcome();
+    get("resume-text").textContent = describe(latest);
+    get("resume-here").hidden = false;
+    get("resume-yes").onclick = () => resume(latest);
+    get("resume-no").onclick = () => {
+      get("resume-here").hidden = true;
+      showWelcome();
+      tip("上次的進度仍保留在歷史。");
+    };
+  });
 function dismissWelcome() {
   get("start-here").hidden = true;
   try {
@@ -995,7 +1065,7 @@ get("csv").onclick = () => {
   );
 };
 get("history").onclick = async () => {
-  const previous = await previousSession;
+  const previous = await autoSaves().catch((): AutoSave[] => []);
   modal(
     "<h2>歷史分支</h2><p>保留本次開啟期間最近 12 次回溯或重開前的進度。</p>" +
       (state.archives
@@ -1020,22 +1090,26 @@ get("history").onclick = async () => {
         dialog.close();
       }),
   );
-  if (previous) {
-    const restore = document.createElement("button");
-    restore.className = "primary";
-    restore.textContent =
-      "上次開啟的自動存檔 · 第 " + (previous.tick / DAY).toFixed(1) + " 天";
-    restore.onclick = () => {
-      send("load", { log: previous });
-      focus(0);
-      fit();
-      dialog.close();
-    };
-    get("modal").append(restore);
+  const earlier = previous.filter((r) => r.key !== run);
+  if (earlier.length) {
+    const title = document.createElement("h3");
+    title.textContent = "先前的自動存檔";
+    get("modal").append(title);
+    for (const record of earlier) {
+      const restore = document.createElement("button");
+      restore.dataset.auto = record.key;
+      restore.textContent = describe(record);
+      restore.onclick = () => {
+        resume(record);
+        dialog.close();
+      };
+      get("modal").append(restore);
+    }
   }
   await showSlots(
     get("modal"),
-    (slot) => {
+    (slot, seen) => {
+      seenSlot = seen;
       // Reopening the list before the worker reply can show an empty slot.
       get("history").setAttribute("disabled", "");
       tip("正在儲存…");
