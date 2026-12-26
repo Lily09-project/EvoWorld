@@ -1,5 +1,7 @@
 import { chromium } from "playwright";
 import { preview } from "vite";
+import { DAY } from "../src/engine.ts";
+import { fresh } from "../src/session.ts";
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 
@@ -27,6 +29,7 @@ const panels = [
   "history",
   "fork",
   "tour",
+  "ending",
 ];
 const problems = new Map();
 async function scan(page, label) {
@@ -66,7 +69,20 @@ async function check(panel, colorScheme, width) {
     const page = await context.newPage();
     await page.goto(url);
     await page.waitForSelector("#animal");
-    if (panel) {
+    if (panel === "ending") {
+      // Food stops growing at the start, so nobody is left on day 60.
+      const log = {
+        ...fresh(),
+        tick: 60 * DAY,
+        commands: [{ side: 0, tick: 0, kind: "rain", value: 0, x: 0, y: 0 }],
+      };
+      await page.setInputFiles("#file", {
+        name: "extinct.json",
+        mimeType: "application/json",
+        buffer: Buffer.from(JSON.stringify(log)),
+      });
+      await page.locator("#ending").waitFor();
+    } else if (panel) {
       await page.click("#" + panel);
       await page.waitForSelector(
         panel === "fork" ? "#B" : panel === "tour" ? "#guide" : "dialog[open]",

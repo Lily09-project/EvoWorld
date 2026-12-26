@@ -47,6 +47,8 @@ jobs:
       - run: node scripts/brain.mjs
       - run: node scripts/resume.mjs
       - run: node scripts/contrast.mjs
+      - run: node scripts/touch.mjs
+      - run: node scripts/playback.mjs
       - name: Measure rendering and simulation
         if: github.event_name != 'pull_request'
         run: pnpm benchmark

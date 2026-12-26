@@ -48,6 +48,7 @@ import { clamp, cost, DAY, defaults } from "./engine.ts";
 import type { Animal, Config } from "./engine.ts";
 import type { Frame, Log } from "./session.ts";
 import { creature, draw, onScenery, unit } from "./art.ts";
+import { ending } from "./ending.ts";
 import { pinch, whole, type Grip, type Point } from "./gestures.ts";
 
 const get = (id: string) => document.getElementById(id)!;
@@ -345,6 +346,36 @@ function inspector() {
   creature(c, a, 43, w.tick * 50);
   c.restore();
 }
+// Which ending is on screen, and which one was closed.
+let endingShown = "",
+  endingClosed = "";
+const endingKey = () =>
+  state.worlds.every((w) => w.done)
+    ? [run, ...state.worlds.map((w) => w.tick)].join("/")
+    : "";
+function showEnding() {
+  const key = endingKey(),
+    visible = !!key && key !== endingClosed;
+  get("ending").hidden = !visible;
+  if (!visible || key === endingShown) return;
+  endingShown = key;
+  const { title, lines, back, backLabel } = ending(
+    state.worlds,
+    dead,
+    cause,
+    state.fork,
+  )!;
+  get("ending-title").textContent = title;
+  get("ending-text").replaceChildren(
+    ...lines.map((line) => {
+      const p = document.createElement("p");
+      p.textContent = line;
+      return p;
+    }),
+  );
+  get("ending-back").textContent = backLabel;
+  get("ending-back").dataset.tick = String(back);
+}
 let lastChart = 0;
 function render() {
   if (!state) return;
@@ -367,6 +398,7 @@ function render() {
   get("seasonBar").hidden = !w.env;
   if (w.env)
     updateWeather(w, side, state.worlds.length === 2, input("fieldMode").value);
+  showEnding();
   get("switch").hidden = state.worlds.length === 1;
   get("switch").textContent = side ? "查看 A 島" : "查看 B 島";
   get("stop").textContent = w.rain === 0 ? "恢復再生" : "停止再生";
@@ -706,6 +738,17 @@ worker.onmessage = ({ data }) => {
     );
   }
   received = performance.now();
+  data.worlds.forEach((w: Frame, i: number) => {
+    // The other island keeps running, so only mention it once.
+    if (
+      data.worlds.length > 1 &&
+      w.done &&
+      !w.animals.length &&
+      state?.worlds[i]?.animals.length &&
+      !data.worlds[1 - i].done
+    )
+      tip("AB"[i] + " 島族群已滅絕，" + "AB"[1 - i] + " 島繼續模擬。");
+  });
   const skip =
     state?.speed &&
     data.speed === state.speed &&
@@ -917,7 +960,27 @@ get("reset").onclick = () => {
 };
 get("rain").onclick = () =>
   send("edit", { side, kind: "rain", value: world().rain < 1 ? 1 : 0.5 });
-get("play").onclick = () => send("speed", { value: state.speed ? 0 : rate });
+get("play").onclick = () => {
+  if (state.worlds.every((w) => w.done)) {
+    endingClosed = "";
+    showEnding();
+    tip("模擬已經結束，請回到較早的時間或重開。");
+    return;
+  }
+  send("speed", { value: state.speed ? 0 : rate });
+};
+get("ending-back").onclick = () => {
+  send("seek", { tick: Number(get("ending-back").dataset.tick) });
+  focus(0);
+  tip("可以補食、改變降雨或分岔，再播放看看結果。");
+};
+get("ending-again").onclick = () => reset(state.config);
+get("ending-stats").onclick = () => send("insights");
+get("ending-close").onclick = () => {
+  endingClosed = endingKey();
+  showEnding();
+  get("play").focus();
+};
 get("step").onclick = () => send("step");
 get("fork").onclick = () => {
   if (state.worlds[0].done) {
@@ -1060,6 +1123,12 @@ function dismissWelcome() {
   }
 }
 get("dismiss-start").onclick = dismissWelcome;
+// Anyone already using the island no longer needs the introduction.
+stage.addEventListener("click", (e) => {
+  const used = (e.target as Element).closest("button, canvas, input, select");
+  if (used && !get("start-here").hidden && !used.closest(".start-here"))
+    dismissWelcome();
+});
 get("pick-world").onclick = () => {
   dismissWelcome();
   get("new").click();
@@ -1070,7 +1139,7 @@ get("pick-tour").onclick = () => {
 };
 get("help").onclick = () =>
   modal(
-    "<h2>觀察你的第一座島</h2><p>點擊生物查看能量，白圈是感知範圍。金色小果實提供 18 能量。拖曳移動，滾輪縮放。手機用雙指縮放，放大後單指可移動地圖。</p><p>分岔時若 A 島正常降雨，B 島改為乾旱。若 A 島已乾旱或停止再生，B 島恢復正常。點一座島切換觀察，補食與枯萎工具可改變局部資源。</p><p>時間軸可回到過去，原進度保留在歷史。離開網頁前請下載存檔。</p><p>空白鍵 暫停／播放　. 單步　F 跟隨　← → 選擇生物</p>",
+    "<h2>觀察你的第一座島</h2><p>點擊生物查看能量，白圈是感知範圍。金色小果實提供 18 能量。拖曳移動，滾輪縮放。手機用雙指縮放，放大後單指可移動地圖。</p><p>分岔時若 A 島正常降雨，B 島改為乾旱。若 A 島已乾旱或停止再生，B 島恢復正常。點一座島切換觀察，補食與枯萎工具可改變局部資源。</p><p>時間軸可回到過去，原進度保留在歷史。切到其他分頁會暫停，回來後接著播放。離開網頁前請下載存檔。</p><p>空白鍵 暫停／播放　. 單步　F 跟隨　← → 選擇生物</p>",
   );
 get("save").onclick = () => send("save");
 get("load").onclick = () => input("file").click();
@@ -1179,6 +1248,23 @@ input("scrub").onchange = () => {
   send("seek", { tick: input("scrub").valueAsNumber });
   focus(0);
 };
+// A button clicked with the pointer keeps focus, but Space should still pause.
+// Buttons reached with the keyboard keep their own Space.
+let clicked: Element | null = null,
+  spaceHandled = false;
+document.addEventListener(
+  "pointerdown",
+  (e) => (clicked = (e.target as Element).closest("button")),
+  true,
+);
+document.addEventListener("focusin", (e) => {
+  if (e.target !== clicked) clicked = null;
+});
+// Firefox activates the focused button on key release.
+document.addEventListener("keyup", (e) => {
+  if (e.code === "Space" && spaceHandled) e.preventDefault();
+  spaceHandled = false;
+});
 document.onkeydown = (e) => {
   if (
     dialog.open ||
@@ -1191,9 +1277,13 @@ document.onkeydown = (e) => {
     e.target instanceof HTMLSelectElement
   )
     return;
-  if (e.code === "Space" && !(e.target instanceof HTMLButtonElement)) {
+  if (
+    e.code === "Space" &&
+    (!(e.target instanceof HTMLButtonElement) || e.target === clicked)
+  ) {
     e.preventDefault();
-    get("play").click();
+    if (!e.repeat) get("play").click();
+    spaceHandled = true;
   }
   if (e.key === ".") get("step").click();
   if (e.key.toLowerCase() === "f") get("track")?.click();
@@ -1211,10 +1301,16 @@ document.onkeydown = (e) => {
     render();
   }
 };
+let speedBefore = 0;
 document.onvisibilitychange = () => {
   if (document.hidden) {
+    speedBefore = state?.speed ?? 0;
     send("speed", { value: 0 });
     if (storageEnabled && state?.tick) send("auto");
+  } else if (speedBefore && !dialog.open) {
+    send("speed", { value: speedBefore });
+    tip("離開時已暫停，現在接著播放。");
+    speedBefore = 0;
   }
 };
 window.onresize = () => {
