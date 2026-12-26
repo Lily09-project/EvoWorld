@@ -26,10 +26,13 @@ import {
 export const W = 160,
   H = 100,
   DAY = 200,
-  LIMIT = 2000;
+  LIMIT = 2000,
+  // A crowded world grows food sixteen times as fast, which feeds about 3,700 animals.
+  CROWD = { limit: 5000, start: 3000, supply: 16 };
 export const clamp = (x: number, min: number, max: number) =>
   Math.max(min, Math.min(x, max));
 export type Config = {
+  crowd?: boolean;
   ecology?: boolean;
   seasonal?: boolean;
   corridor?: boolean;
@@ -120,6 +123,8 @@ export type RecordRow = Partial<PlantFlow> & {
   sight: number;
   speed: number;
 };
+export const limitOf = (w: { config: Config }) =>
+  w.config.crowd ? CROWD.limit : LIMIT;
 export type World = {
   studioCover?: Uint8Array;
   flow: PlantFlow;
@@ -570,20 +575,26 @@ export type StepObserver = {
   forage(a: Animal, distance: number): void;
   capture?(hunter: Animal, prey: Animal): void;
 };
-export function step(w: World, trace?: ReturnType<typeof ledger>, observer?: StepObserver) {
-  if (!w.animals.length || w.animals.length >= LIMIT) return;
+export function step(
+  w: World,
+  trace?: ReturnType<typeof ledger>,
+  observer?: StepObserver,
+) {
+  if (!w.animals.length || w.animals.length >= limitOf(w)) return;
   const tick = ++w.tick,
     seed = w.config.seed;
   const t = w.env ? (w.studioCover ?? terrain(seed)) : undefined;
   if (w.env) disaster(w, (x, y) => fire(w, x, y));
   const pool = supply(w.config),
-    cell = pool[Math.floor(random(seed, tick, 0, 1) * pool.length)];
-  const previousPlants = w.food.size;
-  if (
-    random(seed, tick, 0, 2) <
-    (t ? Math.min(1, 0.46 * w.env!.rain * growth[t[cell]]) : 0.46 * w.rain)
-  )
-    setFood(w, cell, true);
+    previousPlants = w.food.size;
+  for (let n = w.config.crowd ? CROWD.supply : 1; n--; ) {
+    const cell = pool[Math.floor(random(seed, tick, n, 1) * pool.length)];
+    if (
+      random(seed, tick, n, 2) <
+      (t ? Math.min(1, 0.46 * w.env!.rain * growth[t[cell]]) : 0.46 * w.rain)
+    )
+      setFood(w, cell, true);
+  }
   w.flow.added += w.food.size - previousPlants;
   if (w.ecology) beginStep(w, w.food.size - previousPlants);
   const claims = new Map<number, { animal: Animal; d: number }>();
@@ -626,7 +637,8 @@ export function step(w: World, trace?: ReturnType<typeof ledger>, observer?: Ste
       a.blocked = !pass;
     }
     if (pass) {
-      if (observer && a.target >= 0) observer.forage(a, Math.hypot(x - a.x, y - a.y));
+      if (observer && a.target >= 0)
+        observer.forage(a, Math.hypot(x - a.x, y - a.y));
       a.x = x;
       a.y = y;
     } else {
@@ -723,6 +735,7 @@ export function step(w: World, trace?: ReturnType<typeof ledger>, observer?: Ste
   if (tick % DAY === 0) report(w);
 }
 export function advance(w: World, target: number) {
-  while (w.tick < target && w.animals.length && w.animals.length < LIMIT)
+  const limit = limitOf(w);
+  while (w.tick < target && w.animals.length && w.animals.length < limit)
     step(w);
 }

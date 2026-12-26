@@ -1,3 +1,4 @@
+import { Sprites } from "./sprites.ts";
 import { W, H } from "./engine.ts";
 import { FULL, oval, paintScenery, type Pen } from "./scenery.ts";
 import type { Animal } from "./engine.ts";
@@ -150,7 +151,20 @@ oval(fruitPen, 0, 0, 0.47, 0.47, "#366d39");
 oval(fruitPen, 0, -0.08, 0.36, 0.36, "#fded73");
 oval(fruitPen, 0.19, -0.53, 0.27, 0.13, "#42753f", -0.5);
 
-function miniature(c: Pen, a: Animal, size: number, time: number) {
+// Drawing this many one by one no longer fits in a frame.
+const CROWDED = 800;
+let batch: Sprites | null | undefined;
+function crowdPainter() {
+  if (batch === undefined)
+    try {
+      batch = new Sprites(atlas, cell);
+    } catch {
+      batch = null;
+    }
+  return batch?.lost ? null : batch;
+}
+/** Finds the ready-made picture for an animal, painting it on first use. */
+function picture(a: Animal, time: number) {
   const predator = a.species === "hunter";
   const steps = predator ? 1 : 3;
   const phase = still
@@ -178,8 +192,14 @@ function miniature(c: Pen, a: Animal, size: number, time: number) {
       Math.asin(phase / steps - 1) / 0.016,
     );
     ready.add(key);
+    if (batch && !predator) batch.dirty = true;
   }
-  const r = (size * 26) / 12;
+  return { sheet, x, y };
+}
+const radius = (size: number) => (size * 26) / 12;
+function miniature(c: Pen, a: Animal, size: number, time: number) {
+  const { sheet, x, y } = picture(a, time),
+    r = radius(size);
   c.drawImage(sheet, x, y, cell, cell, a.x - r, a.y - r, 2 * r, 2 * r);
 }
 import { paintHabitat } from "./habitat.ts";
@@ -247,10 +267,41 @@ export function draw(
       c.stroke();
     }
   }
+  const hidden = (a: Animal) =>
+    Math.abs(a.x - v.x) > halfWidth || Math.abs(a.y - v.y) > halfHeight;
+  const small = (a: Animal) => a !== focus && scale < 12 && a.family !== family;
+  const base = Math.max(0.84, 4 / scale);
+  // Seconds after birth an animal is still growing to full size.
+  const growth = (a: Animal) => {
+    const age = world.tick - a.born;
+    return !still && a.born > 0 && age >= 0 && age < 16
+      ? 1 - 0.42 * (1 - age / 16) ** 3
+      : 1;
+  };
+  const crowd =
+    world.animals.length > CROWDED && scale < 12 ? crowdPainter() : null;
+  if (crowd) {
+    const zoom = scale * ratio;
+    for (const a of world.animals) {
+      if (a.species === "hunter" || !small(a) || hidden(a)) continue;
+      const { x, y } = picture(a, time);
+      crowd.add(
+        (a.x - v.x) * zoom + canvas.width / 2,
+        (a.y - v.y) * zoom + canvas.height / 2,
+        radius(base * growth(a)) * zoom,
+        family ? 0.25 : 1,
+        x,
+        y,
+      );
+    }
+    c.save();
+    c.setTransform(1, 0, 0, 1, 0, 0);
+    c.drawImage(crowd.flush(canvas.width, canvas.height), 0, 0);
+    c.restore();
+  }
   for (const a of world.animals) {
-    if (Math.abs(a.x - v.x) > halfWidth || Math.abs(a.y - v.y) > halfHeight)
-      continue;
-    let size = a === focus ? 1.3 : Math.max(0.84, 4 / scale);
+    if (hidden(a)) continue;
+    const size = (a === focus ? 1.3 : base) * growth(a);
     const age = world.tick - a.born;
     if (a.born > 0 && age >= 0 && age < 16) {
       // Tied to simulation time so pause and replay preserve the birth cue.
@@ -259,12 +310,18 @@ export function draw(
       c.strokeStyle = "#fffac8";
       c.lineWidth = 2 / scale;
       c.beginPath();
-      c.arc(a.x, a.y, size * (1.5 + 1.45 * t), 0, 2 * Math.PI);
+      c.arc(
+        a.x,
+        a.y,
+        (a === focus ? 1.3 : base) * (1.5 + 1.45 * t),
+        0,
+        2 * Math.PI,
+      );
       c.stroke();
       c.globalAlpha = 1;
-      if (!still) size *= 1 - 0.42 * (1 - t) ** 3;
     }
-    if (a !== focus && scale < 12 && a.family !== family) {
+    if (small(a)) {
+      if (crowd && a.species !== "hunter") continue;
       if (family) c.globalAlpha = 0.25;
       miniature(c, a, size, time);
       if (family) c.globalAlpha = 1;

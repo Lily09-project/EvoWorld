@@ -1,4 +1,4 @@
-import { DAY, LIMIT, type Animal } from "./engine.ts";
+import { DAY, CROWD, LIMIT, type Animal } from "./engine.ts";
 import type { Frame } from "./session.ts";
 
 type Island = Pick<Frame, "tick" | "history" | "done"> & {
@@ -25,7 +25,12 @@ export function ending(
     const name = worlds.length > 1 ? "AB"[i] + " 島" : "";
     if (w.animals.length)
       return (
-        name + "第 " + day(w.tick) + " 天達到 " + LIMIT + " 隻上限，模擬停止。"
+        name +
+        "第 " +
+        day(w.tick) +
+        " 天達到 " +
+        (w.animals.length < CROWD.limit ? LIMIT : CROWD.limit) +
+        " 隻上限，模擬停止。"
       );
     const causes = new Map<string, number>();
     for (const a of dead[i].since())

@@ -20,6 +20,7 @@ import {
   validate,
 } from "./session.ts";
 import type { Log } from "./session.ts";
+import { canPack, know, pack, type Known } from "./packed.ts";
 let log = fresh(),
   worlds = [create(log.config)];
 let speed = 1,
@@ -28,16 +29,26 @@ let speed = 1,
 const archives: Log[] = [];
 let lastSent = 0;
 let marks: Snapshot[] = [],
-  sent: number[] = [];
+  sent: number[] = [],
+  known: Known[] = [];
 function mark() {
   if (log.tick && log.tick % (5 * DAY) === 0) {
     marks.push(checkpoint(worlds, log.tick, log.commands.length));
     if (marks.length > 20) marks.shift();
   }
 }
-function progress(to: number) {
-  while (log.tick < to && !worlds.every(finished)) {
-    const end = Math.min(to, (Math.floor(log.tick / (5 * DAY)) + 1) * 5 * DAY);
+// A deadline keeps the worker answering clicks when a large population cannot keep up with the clock.
+function progress(to: number, deadline = Infinity) {
+  while (
+    log.tick < to &&
+    !worlds.every(finished) &&
+    performance.now() < deadline
+  ) {
+    const end = Math.min(
+      to,
+      (Math.floor(log.tick / (5 * DAY)) + 1) * 5 * DAY,
+      deadline < Infinity ? log.tick + 4 : to,
+    );
     worlds.forEach((w) => advance(w, end));
     log.tick = Math.max(...worlds.map((w) => w.tick));
     mark();
@@ -47,11 +58,19 @@ function progress(to: number) {
 function emit(force = false, analysis = false, environment = false) {
   const now = performance.now();
   if (force || now - lastSent > 43) {
-    self.postMessage({
+    const blocks: ArrayBuffer[] = [];
+    const message = {
       worlds: worlds.map((w, i) => {
         const dead = historyOf(w).since(sent[i] ?? 0);
         indexOfWorld(w).append(dead);
-        return { ...frame(w, environment), reset: sent[i] === undefined, dead };
+        const reset = sent[i] === undefined;
+        const view =
+          force || reset || !canPack(w)
+            ? frame(w, environment)
+            : pack(w, known[i]);
+        blocks.push(view.food.buffer);
+        if ("moved" in view) blocks.push(view.moved.buffer);
+        return { ...view, reset, dead };
       }),
       config: log.config,
       ...(environment ? { environment: log } : {}),
@@ -61,18 +80,29 @@ function emit(force = false, analysis = false, environment = false) {
       fork: log.fork,
       edits: log.commands.length - Number(log.fork !== null),
       archives: archives.map((a) => a.tick),
-    });
+    };
+    self.postMessage(message, { transfer: blocks });
     sent = worlds.map((w) => historyOf(w).length);
+    known = worlds.map(know);
     lastSent = now;
   }
 }
 function restore(next: Log, seek = false) {
-  const rebuilt = replay(
-    next,
-    seek ? marks.findLast((p) => p.tick <= next.tick) : undefined,
-  );
+  const kept = seek ? marks.filter((p) => p.tick <= next.tick) : [];
+  let shown = performance.now();
+  const rebuilt = replay(next, kept.at(-1), (w, tick, offset) => {
+    // Going back after opening a save should not start from the seed again.
+    if (tick % (5 * DAY) === 0 && tick > next.tick - 100 * DAY) {
+      kept.push(checkpoint(w, tick, offset));
+      if (kept.length > 20) kept.shift();
+    }
+    if (performance.now() - shown > 300) {
+      shown = performance.now();
+      self.postMessage({ replaying: tick, of: next.tick });
+    }
+  });
   sent = [];
-  marks = seek ? marks.filter((p) => p.tick <= next.tick) : [];
+  marks = kept;
   worlds = rebuilt;
   log = next;
   speed = 0;
@@ -310,8 +340,10 @@ setInterval(() => {
     emit(true);
   }
   if (speed && steps > 0) {
-    fraction -= steps;
-    progress(log.tick + steps);
+    const from = log.tick;
+    progress(from + steps, now + 40);
+    // Time that could not be simulated is dropped, so a slow computer runs slower instead of falling behind.
+    fraction = log.tick - from < steps ? 0 : fraction - steps;
     if (worlds.every(finished) || log.tick >= 2000000) speed = 0;
     emit(!speed);
   }
