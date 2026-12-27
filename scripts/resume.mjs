@@ -1,6 +1,7 @@
 import { chromium } from "playwright";
 import { preview } from "vite";
 import assert from "node:assert/strict";
+import { fresh } from "../src/session.ts";
 
 const server = process.argv[2]
   ? null
@@ -10,7 +11,8 @@ const url =
   "http://127.0.0.1:" + server.httpServer.address().port + "/";
 const browser = await chromium.launch({
   channel:
-    process.platform === "win32" ? "chrome" : process.env.BROWSER_CHANNEL,
+    process.env.BROWSER_CHANNEL ??
+    (process.platform === "win32" ? "chrome" : undefined),
 });
 const errors = [];
 const tick = async (page) =>
@@ -109,26 +111,25 @@ async function earlyClick() {
   // Hold back the first world, as a slow phone would.
   await page.addInitScript(() => {
     const Native = Worker;
+    const ready = new Promise((resolve) => {
+      window.releaseInitialWorld = resolve;
+    });
     window.Worker = class extends Native {
       set onmessage(handler) {
-        let held = [];
-        setTimeout(() => {
-          held.forEach(handler);
-          held = undefined;
-        }, 1500);
-        super.onmessage = (event) => (held ? held.push(event) : handler(event));
+        super.onmessage = (event) => void ready.then(() => handler(event));
       }
     };
   });
   await page.goto(url);
   await page.waitForSelector("main[inert]");
-  await page.evaluate(() => {
-    const { x, y, width, height } = document
-      .querySelector("#fork")
-      .getBoundingClientRect();
-    document.elementFromPoint(x + width / 2, y + height / 2)?.click();
-  });
+  const bounds = await page.locator("#fork").boundingBox();
+  assert(bounds);
+  await page.mouse.click(
+    bounds.x + bounds.width / 2,
+    bounds.y + bounds.height / 2,
+  );
   assert.equal(await page.isVisible("#B"), false);
+  await page.evaluate(() => window.releaseInitialWorld());
   await page.waitForSelector("main:not([inert])");
   await page.click("#fork");
   await page.waitForSelector("canvas#B:not([hidden])");
@@ -163,39 +164,51 @@ async function twoTabs() {
 }
 async function legacy() {
   const context = await browser.newContext();
-  let page = await open(context);
-  await advance(page, 1200);
-  await saved(page, (l) => l.length === 1);
-  // Rewrite the record the way versions up to 1.7.0 stored it.
+  const page = await context.newPage();
+  const fixture = new URL("resume-fixture", url).href;
+  await page.route(fixture, (r) =>
+    r.fulfill({ contentType: "text/html", body: "" }),
+  );
+  await page.goto(fixture);
+  // Seed the old and damaged records before the app can write an autosave.
   await page.evaluate(
-    () =>
-      new Promise((resolve) => {
+    (legacyLog) =>
+      new Promise((resolve, reject) => {
         const open = indexedDB.open("evoworld", 1);
+        open.onerror = () => reject(open.error);
+        open.onupgradeneeded = () => open.result.createObjectStore("worlds");
         open.onsuccess = () => {
           const tx = open.result.transaction("worlds", "readwrite");
           const store = tx.objectStore("worlds");
-          const all = store.getAll();
-          all.onsuccess = () => {
-            store.clear();
-            store.put(all.result[0].log, "auto");
-          };
+          store.put(legacyLog, "auto");
+          store.put(
+            {
+              log: { ...legacyLog, tick: 8000, commands: [null] },
+              savedAt: Date.now(),
+            },
+            "auto/damaged",
+          );
+          tx.onabort = () => reject(tx.error);
           tx.oncomplete = () => {
             open.result.close();
             resolve();
           };
         };
       }),
+    { ...fresh(), tick: 1200 },
   );
   const other = await open(context);
   await page.close();
   await other.waitForSelector("#resume-here:not([hidden])");
+  assert.match(await other.locator("#resume-text").innerText(), /第 6\.0 天/);
   await other.click("#resume-yes");
   await other.waitForFunction(
     () =>
       Number(document.querySelector("#tick").textContent.match(/\d+/)[0]) >=
       1000,
   );
-  console.log("Saves from 1.7.0 can be resumed");
+  assert((await records(other)).some(({ key }) => key === "auto/damaged"));
+  console.log("A damaged recent save is skipped and the legacy save resumes");
   await context.close();
 }
 try {

@@ -8,7 +8,7 @@
 
 **[在瀏覽器直接試玩](https://lily09-project.github.io/EvoWorld/)**　·　[3 分鐘 Demo 路線](#3-分鐘-demo-路線)　·　[30 組乾旱實驗](reports/drought.csv)　·　[測試與發布](https://github.com/Lily09-project/EvoWorld/actions/workflows/pages.yml)
 
-> **v1.8.0**　群體實驗可從策略差異一路追到家族與每隻個體的一生，並分析物種為什麼消失。新增上限 5,000 隻的大型族群。重新整理不再蓋掉舊進度，手機可捲過地圖並用雙指縮放。[完整更新](CHANGELOG.md)
+> **v1.8.1**　開場底圖載入更快，可接續最近一份有效自動存檔。群體實驗可從策略差異追到家族及個體，並分析物種滅絕經過。大型族群支援最多 5,000 隻，手機可捲過地圖並用雙指縮放。[完整更新](CHANGELOG.md)
 >
 > [驗收範圍](docs/ACCEPTANCE.md) · [效能](docs/PERFORMANCE.md) · [後續清單](PLAN.md)
 
@@ -91,6 +91,8 @@
 
 自動存檔會保留最近幾次開啟的進度，重新整理後會詢問是否接續上次。按「歷史」可讀取先前的自動存檔，或用三個本機位置分別儲存世界。覆寫前會確認，跨裝置請使用 JSON。存檔保留當前分支的操作紀錄。清除網站資料會移除本機存檔。
 
+開場會略過損壞的自動存檔，並提供最近一份可重播的進度。損壞的原始紀錄仍保存在裝置上。
+
 時間軸顯示累計步數，每 200 步為一天。族群圖可切換最近 7、30、100 或 400 日，雙島共用日軸。按「數據表」查看平均能量、死亡個體壽命、家族數與最近完整日的出生率、死亡率。導覽出現偏離提示時，可按「導覽實驗」重跑標準情境。
 
 ## 技術架構
@@ -125,10 +127,13 @@ pnpm experiment
 pnpm build
 pnpm exec playwright install chromium
 node scripts/smoke.mjs
+node scripts/resume.mjs
 pnpm benchmark
 ```
 
 Windows 使用已安裝的 Chrome。瀏覽器測試會操作 1440、768、375 像素視窗，檢查分岔、時間、存檔、觸控、深淺色對比與大型族群。每個 PR 另外比對合併前後的畫面，列出有變化的頁面。手動觸發 Actions 會重算三組各 30 對實驗並核對 CSV。主分支通過測試後部署到 GitHub Pages，部署後核對版本。
+
+v1.8.1 的測試環境與結果見[驗收紀錄](docs/ACCEPTANCE.md)。可指定 `BROWSER_CHANNEL=msedge` 重跑存檔測試。
 
 ## 文件索引
 
