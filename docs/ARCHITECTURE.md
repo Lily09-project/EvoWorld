@@ -40,4 +40,4 @@ terrain.ts 產生地表並快取兩岸最短路徑，climate.ts 控制氣候與�
 
 [storage.ts](../src/storage.ts) 以 auto/ 開頭的鍵保存每次開啟的紀錄，1.7.0 以前的單一 auto 鍵只讀取不再寫入。讀取舊檔、寫入新檔與清理在同一個 IndexedDB 交易完成。Worker 在換掉世界之前先送出最後一份紀錄，並附上世界序號，頁面據此決定是否另開一份。
 
-[scenery.ts](../src/scenery.ts) 繪製經典島嶼。頁面先畫低解析度版本，[sceneryWorker.ts](../src/sceneryWorker.ts) 用 OffscreenCanvas 完成細緻版本後替換。瀏覽器不支援時改由頁面稍後繪製。
+[scenery.ts](../src/scenery.ts) 繪製經典島嶼。頁面先顯示預先畫好的 island.webp，由 [island.mjs](../scripts/island.mjs) 以同一段程式產生並核對，[sceneryWorker.ts](../src/sceneryWorker.ts) 用 OffscreenCanvas 完成細緻版本後替換。瀏覽器不支援時改由頁面稍後繪製。

@@ -3,6 +3,7 @@
   <head>
     <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
     <meta charset="UTF-8" />
+    <link rel="preload" as="image" type="image/webp" href="./island.webp" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>EvoWorld · 人工生命演化模擬器</title>
     <meta
@@ -13,16 +14,25 @@
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="EvoWorld" />
     <meta property="og:locale" content="zh_TW" />
-    <meta property="og:url" content="https://lily09-project.github.io/EvoWorld/" />
+    <meta
+      property="og:url"
+      content="https://lily09-project.github.io/EvoWorld/"
+    />
     <meta property="og:title" content="EvoWorld · 人工生命演化模擬器" />
     <meta
       property="og:description"
       content="在瀏覽器裡觀察族群覓食、遺傳與滅絕，分岔世界做對照實驗，並追查結果背後的家族與個體。"
     />
-    <meta property="og:image" content="https://lily09-project.github.io/EvoWorld/share.jpg" />
+    <meta
+      property="og:image"
+      content="https://lily09-project.github.io/EvoWorld/share.jpg"
+    />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
-    <meta property="og:image:alt" content="EvoWorld 的島嶼上分布著草食者與食物" />
+    <meta
+      property="og:image:alt"
+      content="EvoWorld 的島嶼上分布著草食者與食物"
+    />
     <meta name="twitter:card" content="summary_large_image" />
   </head>
   <body>
@@ -35,7 +45,8 @@
         ><button id="save"><i data-lucide="download"></i>存檔</button
         ><button id="load"><i data-lucide="upload"></i>讀檔</button
         ><button id="help" aria-label="操作說明">
-          <i data-lucide="circle-help"></i><span class="caption">說明</span></button
+          <i data-lucide="circle-help"></i
+          ><span class="caption">說明</span></button
         ><button class="primary" id="new">
           <i data-lucide="plus"></i>新世界
         </button>
@@ -185,8 +196,11 @@
       <nav id="lab" class="extras" aria-label="實驗室">
         <button id="insights">統計分析</button><button id="tree">家族樹</button
         ><button id="expedition">季節實驗</button
-        ><button id="neuroDemo">神經實驗</button><button id="studio">批次研究室</button><button id="tour">導覽實驗</button
-        ><button id="society">群體實驗</button><button id="switch">查看 B 島</button
+        ><button id="neuroDemo">神經實驗</button
+        ><button id="studio">批次研究室</button
+        ><button id="tour">導覽實驗</button
+        ><button id="society">群體實驗</button
+        ><button id="switch">查看 B 島</button
         ><button id="stop">停止再生</button><button id="data">數據表</button
         ><button id="png">匯出圖卡</button><button id="events">事件 JSON</button
         ><button id="records">家譜 CSV</button>
