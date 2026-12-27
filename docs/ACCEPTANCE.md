@@ -1,5 +1,12 @@
 # EvoWorld — 驗收規格
 
+## v1.8.1 穩定版
+
+- Windows、Node.js 24、pnpm 11.25.0。鎖定檔安裝、型別檢查、正式建置與 88 項 Node.js 測試通過。
+- Chrome 159 以舊格式及損壞的自動存檔測試接續，另驗證重新整理、跨分頁及準備完成前的操作。主流程通過桌機、平板及手機視窗驗收。
+- 單獨複測家族樹互動，P95 為 133.2 ms。500 隻桌機場景和 120 隻手機視窗皆量得 59.88 FPS 中位數。這兩項使用 Windows 無頭 Chrome，未代表原生手機結果。
+- 更新 README 的桌機與手機畫面。候選版的 Ubuntu 建置及畫面比對見 [PR](https://github.com/Lily09-project/EvoWorld/pull/10)。
+
 
 ## 大型族群
 
