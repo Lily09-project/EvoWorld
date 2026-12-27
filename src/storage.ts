@@ -1,5 +1,5 @@
 import { DAY, defaults } from "./engine.ts";
-import type { Log } from "./session.ts";
+import { validate, type Log } from "./session.ts";
 
 // Every page load writes its own record. Older builds shared the bare "auto" key.
 export type AutoSave = { key: string; savedAt: number; log: Log };
@@ -91,12 +91,16 @@ function readAutos(store: IDBObjectStore, then: (list: AutoSave[]) => void) {
     }
     const legacy = at.key === PREFIX;
     const log = legacy ? at.value : at.value?.log;
-    if (log?.config && Number.isSafeInteger(log.tick) && log.commands)
+    try {
+      validate(log);
       list.push({
         key: String(at.key),
         savedAt: legacy ? 0 : Number(at.value.savedAt) || 0,
         log,
       });
+    } catch {
+      // Keep unreadable records in storage, but never offer them for replay.
+    }
     at.continue();
   };
 }
