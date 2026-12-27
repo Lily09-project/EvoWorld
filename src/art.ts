@@ -23,14 +23,27 @@ function paintedCanvas(scale: number) {
   paintScenery(canvas, scale);
   return canvas;
 }
-// The detailed island takes seconds on a slow phone, so begin with a coarse one.
+// The detailed island takes seconds on a slow phone, so begin with a ready-made
+// small picture of it. scripts/island.mjs makes the file.
 function island() {
   if (base) return base;
-  base = paintedCanvas(2);
+  let detailed = false;
+  const small = new Image();
   const swap = (image: CanvasImageSource) => {
+    detailed = true;
     base = image;
     refreshed();
   };
+  small.onload = () => {
+    if (!detailed) refreshed();
+  };
+  small.onerror = () => {
+    if (detailed) return;
+    base = paintedCanvas(2);
+    refreshed();
+  };
+  small.src = "./island.webp";
+  base = small;
   const onPage = () => setTimeout(() => swap(paintedCanvas(FULL)), 200);
   if (typeof OffscreenCanvas === "undefined") onPage();
   else {
@@ -235,7 +248,12 @@ export function draw(
   c.scale(scale, scale);
   c.translate(-v.x, -v.y);
   if (world.env) paintHabitat(c, world, seed, mode);
-  else c.drawImage(island(), 0, 0, W, H);
+  else {
+    const picture = island();
+    // Drawing a picture that failed to load would throw.
+    if (!(picture instanceof Image) || picture.naturalWidth)
+      c.drawImage(picture, 0, 0, W, H);
+  }
   if ((world.env?.rain ?? world.rain) < 1) {
     c.fillStyle = "#ffae4140";
     c.fillRect(0, 0, W, H);
@@ -299,6 +317,11 @@ export function draw(
     c.drawImage(crowd.flush(canvas.width, canvas.height), 0, 0);
     c.restore();
   }
+  // Paint every missing picture before the first one is used. Reading the sheet
+  // right after changing it makes the browser copy all of it, once per animal.
+  for (const a of world.animals)
+    if ((!crowd || a.species === "hunter") && small(a) && !hidden(a))
+      picture(a, time);
   for (const a of world.animals) {
     if (hidden(a)) continue;
     const size = (a === focus ? 1.3 : base) * growth(a);
