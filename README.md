@@ -8,7 +8,7 @@
 
 **[在瀏覽器直接試玩](https://lily09-project.github.io/EvoWorld/)**　·　[3 分鐘 Demo 路線](#3-分鐘-demo-路線)　·　[30 組乾旱實驗](reports/drought.csv)　·　[測試與發布](https://github.com/Lily09-project/EvoWorld/actions/workflows/pages.yml)
 
-> **v1.8.1**　開場底圖載入更快，可接續最近一份有效自動存檔。群體實驗可從策略差異追到家族及個體，並分析物種滅絕經過。大型族群支援最多 5,000 隻，手機可捲過地圖並用雙指縮放。[完整更新](CHANGELOG.md)
+> **v1.8.2**　修正瀏覽器儲存空間不足時的例外。存檔失敗仍可繼續操作並下載 JSON。開場可接續最近一份有效存檔，群體實驗可追查家族、個體與物種滅絕。大型族群支援最多 5,000 隻，手機可捲過地圖並用雙指縮放。[完整更新](CHANGELOG.md)
 >
 > [驗收範圍](docs/ACCEPTANCE.md) · [效能](docs/PERFORMANCE.md) · [後續清單](PLAN.md)
 
