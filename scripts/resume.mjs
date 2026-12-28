@@ -211,12 +211,39 @@ async function legacy() {
   console.log("A damaged recent save is skipped and the legacy save resumes");
   await context.close();
 }
+async function quotaFailure() {
+  const context = await browser.newContext();
+  try {
+    const page = await open(context);
+    await page.evaluate(() => {
+      IDBObjectStore.prototype.put = () => {
+        throw new DOMException("Storage quota reached", "QuotaExceededError");
+      };
+    });
+    await page.click("#history");
+    await page.click('dialog [data-slot="slot1"]');
+    await page.getByText("無法儲存，請下載 JSON。", { exact: true }).waitFor();
+    await page.keyboard.press("Escape");
+    await advance(page, 1000);
+    await page.getByText("無法自動存檔，請下載 JSON 保留進度。", { exact: true }).waitFor();
+    const [file] = await Promise.all([
+      page.waitForEvent("download"),
+      page.locator("#save").click(),
+    ]);
+    assert.match(file.suggestedFilename(), /\.json$/);
+    assert.deepEqual(await records(page), []);
+    console.log("Full storage keeps the world open and JSON export available");
+  } finally {
+    await context.close();
+  }
+}
 try {
   const results = await Promise.allSettled([
     reloadAndResume(),
     twoTabs(),
     legacy(),
     earlyClick(),
+    quotaFailure(),
   ]);
   for (const r of results) if (r.status === "rejected") throw r.reason;
   assert.deepEqual(errors, []);

@@ -56,7 +56,11 @@ export function obsolete(
 
 function transact<T>(
   mode: IDBTransactionMode,
-  body: (store: IDBObjectStore, finish: (value: T) => void) => void,
+  body: (
+    store: IDBObjectStore,
+    finish: (value: T) => void,
+    guard: (action: () => void) => void,
+  ) => void,
 ) {
   return new Promise<T>((resolve, reject) => {
     const request = indexedDB.open("evoworld", 1);
@@ -69,12 +73,15 @@ function transact<T>(
       let result: T;
       tx.oncomplete = () => resolve(result);
       tx.onabort = () => reject(tx.error);
-      try {
-        body(tx.objectStore("worlds"), (v) => (result = v));
-      } catch (error) {
-        reject(error);
-        tx.abort();
-      }
+      const guard = (action: () => void) => {
+        try {
+          action();
+        } catch (error) {
+          reject(error);
+          tx.abort();
+        }
+      };
+      guard(() => body(tx.objectStore("worlds"), (v) => (result = v), guard));
     };
   });
 }
@@ -110,11 +117,13 @@ export function autoSaves() {
   );
 }
 export function keepAuto(key: string, log: Log, resumed?: Mark) {
-  return transact<void>("readwrite", (store) =>
-    readAutos(store, (records) => {
-      store.put({ log, savedAt: Date.now() }, key);
-      for (const old of obsolete(records, key, log, resumed)) store.delete(old);
-    }),
+  return transact<void>("readwrite", (store, _, guard) =>
+    readAutos(store, (records) =>
+      guard(() => {
+        store.put({ log, savedAt: Date.now() }, key);
+        for (const old of obsolete(records, key, log, resumed)) store.delete(old);
+      }),
+    ),
   );
 }
 export function readSlot(key: string) {
@@ -125,13 +134,14 @@ export function readSlot(key: string) {
 }
 // Returns false when another tab changed the slot after this list was drawn.
 export function saveSlot(key: string, log: Log, seen: Log | undefined) {
-  return transact<boolean>("readwrite", (store, finish) => {
+  return transact<boolean>("readwrite", (store, finish, guard) => {
     const request = store.get(key);
-    request.onsuccess = () => {
-      const same = JSON.stringify(request.result) === JSON.stringify(seen);
-      if (same) store.put(log, key);
-      finish(same);
-    };
+    request.onsuccess = () =>
+      guard(() => {
+        const same = JSON.stringify(request.result) === JSON.stringify(seen);
+        if (same) store.put(log, key);
+        finish(same);
+      });
   });
 }
 

@@ -1,5 +1,9 @@
 # EvoWorld — 驗收規格
 
+## v1.8.2 儲存空間不足
+
+`scripts/resume.mjs` 分別模擬手動與自動存檔時拋出 `QuotaExceededError`。驗收檢查瀏覽器未處理例外、寫入結果、失敗提示及 JSON 下載。同一測試也涵蓋舊版存檔、損壞紀錄和跨分頁覆寫。
+
 ## v1.8.1 穩定版
 
 - Windows、Node.js 24、pnpm 11.25.0。鎖定檔安裝、型別檢查、正式建置與 88 項 Node.js 測試通過。
