@@ -2,16 +2,18 @@
 
 ## v1.8.2 儲存修補
 
-- 執行乾淨建置、Node 測試、瀏覽器存檔測試與畫面比對。
-- 核對正式站 commit、三種尺寸及存檔回歸，再建立 Release。
-- 手動和自動存檔遭拒時，仍可下載目前世界的 JSON。回退基準為 v1.8.1。
+- [x] 候選版通過建置、Node 測試、瀏覽器存檔測試及畫面比對。[候選版 CI](https://github.com/Lily09-project/EvoWorld/actions/runs/52306420067)
+- [x] 正式站提交為 `95beef5`。公開站三種尺寸與存檔回歸通過。[部署](https://github.com/Lily09-project/EvoWorld/actions/runs/52307085047) · [Release](https://github.com/Lily09-project/EvoWorld/releases/tag/v1.8.2)
+- [x] 手動和自動存檔遭拒時，仍可下載目前世界的 JSON。回退基準為 v1.8.1。
+
+本機補驗 84 個畫面組合與 4 個 Chromium 200% 縮放及鍵盤案例。實機、原生 Safari、讀屏、具備內建模型的瀏覽器與首次使用者操作仍需要對應證據。
 
 ## v1.8.1 穩定版
 
-- [ ] 消除既有流程的阻斷問題並核對回歸結果。範圍涵蓋模擬、重播、存檔、研究室、圖表、觸控與鍵盤。
-- [ ] 以鎖定版本安裝，完成型別檢查、建置和 GitHub Actions 驗收。
-- [ ] 核對 README、更新紀錄、驗收紀錄及展示截圖。
-- [ ] 確認候選版比較基準、正式站版本檔及回退點。
+- [x] 完成 v1.8.1 發布回歸，涵蓋模擬、重播、研究室、圖表、觸控與鍵盤。額滿例外由 v1.8.2 修正。
+- [x] 以鎖定版本安裝，完成型別檢查、建置和 GitHub Actions 驗收。
+- [x] 核對 README、更新紀錄、驗收紀錄及展示截圖。
+- [x] 確認候選版比較基準、正式站版本檔及前版回退點。
 
 需要另備測試環境的項目包括原生 Safari、iPhone 與 Android 實機、NVDA／VoiceOver、標準 60 Hz 的指定場景及支援內建語言模型的瀏覽器。實測結果記入 [驗收紀錄](ACCEPTANCE.md)。
 
