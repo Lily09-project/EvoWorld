@@ -41,7 +41,7 @@ try {
       mimeType: "application/json",
       buffer: Buffer.from(JSON.stringify(log)),
     });
-  await page.locator("canvas#B").waitFor();
+  await page.locator("canvas#B").waitFor({ timeout: 60000 });
   const island = page.locator(".kin h2");
   const click = (k) =>
     page

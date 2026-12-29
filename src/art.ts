@@ -216,6 +216,7 @@ function miniature(c: Pen, a: Animal, size: number, time: number) {
   c.drawImage(sheet, x, y, cell, cell, a.x - r, a.y - r, 2 * r, 2 * r);
 }
 import { paintHabitat } from "./habitat.ts";
+import { drawHeat } from "./heatmap.ts";
 export function draw(
   canvas: HTMLCanvasElement,
   world: Frame,
@@ -227,6 +228,7 @@ export function draw(
   time = world.tick * 50,
   seed = 0,
   mode = "terrain",
+  heat?: { bins: Uint32Array; max: number },
 ) {
   const width = canvas.clientWidth,
     height = canvas.clientHeight;
@@ -257,6 +259,10 @@ export function draw(
   if ((world.env?.rain ?? world.rain) < 1) {
     c.fillStyle = "#ffae4140";
     c.fillRect(0, 0, W, H);
+  }
+  if (heat) {
+    drawHeat(c, heat.bins, heat.max);
+    return;
   }
   const halfWidth = width / scale / 2 + 3,
     halfHeight = height / scale / 2 + 3;

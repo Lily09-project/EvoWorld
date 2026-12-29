@@ -51,6 +51,8 @@ import { unpack, type Packed } from "./packed.ts";
 import { creature, draw, onScenery, unit } from "./art.ts";
 import { ending } from "./ending.ts";
 import { pinch, whole, type Grip, type Point } from "./gestures.ts";
+import { density, type HeatMode } from "./heatmap.ts";
+import { showTimeline } from "./timeline.ts";
 
 const get = (id: string) => document.getElementById(id)!;
 const canvas = (id: string) => get(id) as HTMLCanvasElement;
@@ -201,8 +203,32 @@ const schedule = frameScheduler(
 );
 reduced.addEventListener("change", schedule);
 document.addEventListener("visibilitychange", schedule);
+let heatState: State | undefined;
+let heatMode = "off";
+let heatLayers: { bins: Uint32Array; max: number }[] = [];
 function paint() {
   if (!state) return;
+  const mode = input("heatMode").value;
+  if (heatMode !== mode || (mode !== "off" && heatState !== state)) {
+    heatState = state;
+    heatMode = mode;
+    const key = get("heatKey");
+    key.hidden = mode === "off";
+    heatLayers = [];
+    if (mode !== "off") {
+      const layers = state.worlds.map((w, i) =>
+        density(w, dead[i], mode as HeatMode),
+      );
+      const max = Math.max(...layers.map((bins) => Math.max(...bins)));
+      heatLayers = layers.map((bins) => ({ bins, max }));
+      const text = max
+        ? "每格計數 · 無色 0，紅色 " +
+          max +
+          (layers.length > 1 ? " · 兩島同尺度" : "")
+        : "這段時間沒有可顯示的點位。";
+      if (key.textContent !== text) key.textContent = text;
+    }
+  }
   if (current && following) {
     view.x = current.x;
     view.y = current.y;
@@ -226,6 +252,7 @@ function paint() {
               : 0),
       state.config.seed,
       input("fieldMode").value,
+      heatLayers[i],
     ),
   );
 }
@@ -593,6 +620,28 @@ get("neuroDemo").onclick = () => {
   };
 };
 worker.onmessage = ({ data }) => {
+  if (data.timeline) {
+    if (dialog.open) return;
+    modal("");
+    dialog.setAttribute("aria-labelledby", "timeline-heading");
+    dialog.addEventListener(
+      "close",
+      () => dialog.removeAttribute("aria-labelledby"),
+      { once: true },
+    );
+    showTimeline(
+      get("modal"),
+      state.worlds,
+      state.tick,
+      data.timeline,
+      side,
+      (tick) => {
+        dialog.close();
+        send("seek", { tick, timeline: true });
+      },
+    );
+    return;
+  }
   if (data.positionBrain) {
     choose(data.positionBrain.side);
     focus(data.positionBrain.id);
@@ -1036,6 +1085,8 @@ get("fieldMode").onchange = () => {
   render();
   paint();
 };
+get("heatMode").onchange = paint;
+get("timeline").onclick = () => send("timeline");
 get("bridge").onclick = () =>
   send("edit", {
     side,

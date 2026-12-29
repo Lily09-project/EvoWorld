@@ -1,5 +1,27 @@
 # EvoWorld 發布檢查
 
+## v1.9.0
+
+### 本機驗收
+
+- [x] 完成型別檢查、正式建置及 88 項 Node 測試。120 隻與 500 隻起始族群各跑完 1,000 個模擬日。
+- [x] 在 1280 與 375 像素寬度載入雙島紀錄，核對每日統計、分岔事件、指定步數回溯及原進度復原。
+- [x] 驗證生物、食物、最近一日死亡的計數與兩島共用尺度。修正熱力圖標籤對比後，56 組介面、布景和寬度組合通過。
+- [x] 重測群體實驗、家譜與統計分析。群體追蹤測試改依序執行，各尺寸仍須通過原有結果比對。
+- [x] 更新 README 和更新紀錄。新增功能可在建置後執行 `node scripts/next-version.mjs` 重測。
+
+### 部署核對
+
+以 [main 的發布工作流程](https://github.com/Lily09-project/EvoWorld/actions/workflows/pages.yml?query=branch%3Amain) 中相同提交的建置和部署結果為準。部署工作會核對[正式站版本檔](https://lily09-project.github.io/EvoWorld/version.txt)與提交 SHA。回退基準為 [v1.8.2](https://github.com/Lily09-project/EvoWorld/releases/tag/v1.8.2)。
+
+### 外部驗收待驗
+
+- [ ] X01 以 iPhone Safari、Android Chrome 和 macOS Safari 記錄主要流程、切換分頁及錯誤復原。
+- [ ] X02 以 NVDA 和 VoiceOver 驗證操作提示、焦點返回和讀出內容，附轉錄或錄音。
+- [ ] X03 在支援內建語言模型的 Chrome 實測解析、確認、取消與無效輸出，附模型狀態及操作紀錄。
+- [ ] E13 首次使用者走完導覽，附操作時間、協助次數及錄影或截圖。
+- [ ] X04 在標準 60 Hz 實體顯示器測量神經及季節場景，附刷新率、FPS 與步進紀錄。
+
 ## v1.8.2 儲存修補
 
 - [x] 候選版通過建置、Node 測試、瀏覽器存檔測試及畫面比對。[候選版 CI](https://github.com/Lily09-project/EvoWorld/actions/runs/52306420067)

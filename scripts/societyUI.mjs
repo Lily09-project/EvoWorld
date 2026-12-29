@@ -40,6 +40,7 @@ const file = JSON.parse(
     "utf8",
   ),
 );
+const replayTimeout = 120000;
 async function open(width, prepare) {
   const page = await b.newPage({ viewport: { width, height: 900 } });
   const errors = [];
@@ -148,7 +149,7 @@ async function saved(width) {
     Math.min(...table.pairs.map((p) => p.diff)),
   );
   await target.click();
-  await page.waitForSelector("#societyOutput table", { timeout: 60000 });
+  await page.waitForSelector("#societyOutput table", { timeout: replayTimeout });
   const story = await page.locator(".so-loss").last().innerText();
   const loss = row.losses[0];
   assert(
@@ -221,7 +222,7 @@ async function trace(page, seed, last) {
   assert.deepEqual(await drawn(0), ids(before));
   assert.deepEqual(await drawn(1), ids(after));
   const alive = async (id) => {
-    await page.locator("#soEnergy polyline").waitFor({ timeout: 60000 });
+    await page.locator("#soEnergy polyline").waitFor({ timeout: replayTimeout });
     assert((await words("#soLife h3")).startsWith(`#${id} ·`));
     const life = once(seed + "#" + id, () => follow(evade, id));
     const major = life.moments.filter((m) =>
@@ -254,6 +255,7 @@ async function trace(page, seed, last) {
           .textContent.startsWith(`#${id} ·`) &&
         document.querySelector("#soEnergy polyline"),
       prey,
+      { timeout: replayTimeout },
     );
     assert(
       (await words("#soLife")).includes(
@@ -368,8 +370,11 @@ async function pair(width) {
   await page.close();
 }
 try {
-  await Promise.all([saved(1440), saved(320), pair(375)]);
-  await Promise.all([saved(375), pair(1440), offline()]);
+  // Each saved-results case runs the same pair of long simulations in workers.
+  // Running them together competes for CPU with the reference replay below.
+  for (const width of [1440, 320, 375]) await saved(width);
+  for (const width of [375, 1440]) await pair(width);
+  await offline();
   await own();
 } finally {
   await b.close();

@@ -118,6 +118,18 @@
           <i data-lucide="maximize"></i><span>全螢幕</span>
         </button>
       </div>
+      <div class="heat-options">
+        <label class="heat-control">
+          生態熱力圖
+          <select id="heatMode">
+            <option value="off">關閉</option>
+            <option value="animals">生物密度</option>
+            <option value="food">食物密度</option>
+            <option value="deaths">最近一天死亡分布</option>
+          </select>
+        </label>
+        <p id="heatKey" hidden></p>
+      </div>
       <div class="layout">
         <div class="field">
           <div class="worlds">
@@ -192,6 +204,7 @@
         <button id="restart" title="同種子重開">
           <i data-lucide="rotate-ccw"></i>重開
         </button>
+        <button id="timeline" type="button">時間軸</button>
       </section>
       <nav id="lab" class="extras" aria-label="實驗室">
         <button id="insights">統計分析</button><button id="tree">家族樹</button

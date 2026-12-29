@@ -23,6 +23,9 @@ const fields = [
   "died",
 ] as const;
 const width = fields.length;
+const deathIndex = fields.indexOf("died");
+const xIndex = fields.indexOf("x");
+const yIndex = fields.indexOf("y");
 export class Archive {
   private blocks: Float64Array[] = [];
   private extra = new Map<number, Partial<Animal>>();
@@ -63,6 +66,14 @@ export class Archive {
     const rows: Animal[] = [];
     for (let i = start; i < this.length; i++) rows.push(this.read(i)!);
     return rows;
+  }
+  positionsSince(tick: number, visit: (x: number, y: number) => void) {
+    for (let i = this.length - 1; i >= 0; i--) {
+      const block = this.blocks[Math.floor(i / blockSize)];
+      const offset = (i % blockSize) * width;
+      if (block[offset + deathIndex] <= tick) break;
+      visit(block[offset + xIndex], block[offset + yIndex]);
+    }
   }
   find(id: number) {
     for (let i = this.length - 1; i >= 0; i--)

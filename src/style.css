@@ -873,3 +873,30 @@ aside {
   float: none;
   color: #ac5421;
 }
+.heat-control,
+.timeline-seek {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+.heat-options {
+  margin: 0 0 0.65rem;
+}
+#heatKey {
+  margin: 0.25rem 0 0;
+}
+.timeline-seek {
+  margin-bottom: 0.8rem;
+}
+.timeline-seek input {
+  inline-size: 7rem;
+}
+.timeline-table {
+  overflow-x: auto;
+}
+.timeline-table th,
+.timeline-table td {
+  padding: 0.25rem 0.6rem;
+  text-align: end;
+}

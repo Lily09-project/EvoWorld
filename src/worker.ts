@@ -267,8 +267,11 @@ self.onmessage = ({ data: m }) => {
         command(m.side, m.kind, m.x, m.y, m.value);
         break;
       case "seek": {
-        const at = Math.min(log.tick, m.tick);
-        saveBranch(true);
+        if (!Number.isSafeInteger(m.tick) || m.tick < 0 || m.tick > log.tick)
+          throw Error("無效的回溯步數");
+        const at = m.tick;
+        if (at === log.tick) break;
+        saveBranch(!m.timeline);
         restore(
           {
             ...log,
@@ -280,6 +283,16 @@ self.onmessage = ({ data: m }) => {
         );
         break;
       }
+      case "timeline":
+        speed = 0;
+        emit(true);
+        self.postMessage({
+          timeline: {
+            fork: log.fork,
+            commands: log.commands.slice(-30),
+          },
+        });
+        return;
       case "branch": {
         const other = archives.splice(m.index, 1)[0];
         if (other) {
