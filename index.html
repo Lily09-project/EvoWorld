@@ -128,6 +128,9 @@
             <option value="deaths">最近一天死亡分布</option>
           </select>
         </label>
+        <label
+          ><input id="atmosphere" type="checkbox" /> 晝夜、降雨與個體軌跡</label
+        >
         <p id="heatKey" hidden></p>
       </div>
       <div class="layout">
@@ -207,6 +210,7 @@
         <button id="timeline" type="button">時間軸</button>
       </section>
       <nav id="lab" class="extras" aria-label="實驗室">
+        <button id="challenge-menu" type="button">生存挑戰</button>
         <button id="insights">統計分析</button><button id="tree">家族樹</button
         ><button id="expedition">季節實驗</button
         ><button id="neuroDemo">神經實驗</button
@@ -218,6 +222,16 @@
         ><button id="png">匯出圖卡</button><button id="events">事件 JSON</button
         ><button id="records">家譜 CSV</button>
       </nav>
+      <section
+        id="challenge-panel"
+        class="challenge-panel"
+        aria-label="生存挑戰進度"
+        hidden
+      >
+        <strong id="challenge-status"></strong>
+        <button id="challenge-advance" type="button">前進 10 天</button>
+        <button id="challenge-leave" type="button">回到自由模擬</button>
+      </section>
       <div id="guide" role="status" hidden></div>
       <section class="charts">
         <div>

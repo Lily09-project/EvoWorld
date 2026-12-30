@@ -53,6 +53,8 @@ import { ending } from "./ending.ts";
 import { pinch, whole, type Grip, type Point } from "./gestures.ts";
 import { density, type HeatMode } from "./heatmap.ts";
 import { showTimeline } from "./timeline.ts";
+import { challenges, type Challenge } from "./challenge.ts";
+import type { TrailPoint } from "./atmosphere.ts";
 
 const get = (id: string) => document.getElementById(id)!;
 const canvas = (id: string) => get(id) as HTMLCanvasElement;
@@ -103,6 +105,7 @@ createIcons({
   },
 });
 type State = {
+  challenge: { id: Challenge; remaining: number; result: string } | null;
   worlds: Frame[];
   config: Config;
   tick: number;
@@ -206,6 +209,9 @@ document.addEventListener("visibilitychange", schedule);
 let heatState: State | undefined;
 let heatMode = "off";
 let heatLayers: { bins: Uint32Array; max: number }[] = [];
+let trail:
+  | { side: number; id: number; tick: number; points: TrailPoint[] }
+  | undefined;
 function paint() {
   if (!state) return;
   const mode = input("heatMode").value;
@@ -233,6 +239,26 @@ function paint() {
     view.x = current.x;
     view.y = current.y;
   }
+  const showAtmosphere = input("atmosphere").checked;
+  const tracked =
+    showAtmosphere && !reduced.matches
+      ? world().animals.find((a) => a.id === selected)
+      : undefined;
+  if (tracked) {
+    const tick = world().tick;
+    if (
+      !trail ||
+      trail.side !== side ||
+      trail.id !== tracked.id ||
+      tick < trail.tick
+    )
+      trail = { side, id: tracked.id, tick: -1, points: [] };
+    if (tick !== trail.tick) {
+      trail.tick = tick;
+      trail.points.push({ x: tracked.x, y: tracked.y });
+      if (trail.points.length > 24) trail.points.shift();
+    }
+  } else trail = undefined;
   // At full view one finger scrolls the page. Zoomed in, it moves the map.
   fieldBox.classList.toggle("zoomed", view.z > 1 && tool === "pick");
   state.worlds.forEach((w, i) =>
@@ -253,6 +279,12 @@ function paint() {
       state.config.seed,
       input("fieldMode").value,
       heatLayers[i],
+      showAtmosphere
+        ? {
+            motion: !reduced.matches,
+            trail: i === side ? (trail?.points ?? []) : [],
+          }
+        : undefined,
     ),
   );
 }
@@ -409,6 +441,20 @@ function showEnding() {
 let lastChart = 0;
 function render() {
   if (!state) return;
+  const challenge = state.challenge;
+  get("challenge-panel").hidden = !challenge;
+  if (challenge) {
+    get("challenge-status").textContent =
+      challenges[challenge.id].title +
+      " · " +
+      (state.tick / DAY).toFixed(1) +
+      "／100 天 · 剩餘補食 " +
+      challenge.remaining +
+      " 次 · " +
+      challenge.result;
+    (get("challenge-advance") as HTMLButtonElement).disabled =
+      challenge.result !== "進行中";
+  }
   if (!state.worlds[side]) side = 0;
   const w = world();
   if (!selected && w.animals.length) {
@@ -794,6 +840,7 @@ worker.onmessage = ({ data }) => {
     }
     return list;
   });
+  if (data.worlds.some((w: { reset: boolean }) => w.reset)) trail = undefined;
   if (data.worlds[0].reset) {
     if (replaying) tip("");
     replaying = false;
@@ -1064,6 +1111,22 @@ get("ending-close").onclick = () => {
   get("play").focus();
 };
 get("step").onclick = () => send("step");
+get("challenge-menu").onclick = () => {
+  modal(`<h2>生存挑戰</h2>
+    <p>讓族群活到第 100 天。每個情境的地形與降雨固定，可以補食五次。</p>
+    <p>開始前的進度可從「歷史」切回。回溯或載入存檔會回到自由模擬。</p>
+    <button type="button" data-challenge="drought">長期乾旱 · 綠洲</button>
+    <button type="button" data-challenge="scarcity">食物短缺 · 停止再生</button>`);
+  buttons("button[data-challenge]").forEach((button) => {
+    button.onclick = () => {
+      dialog.close();
+      send("challenge", { id: button.dataset.challenge });
+    };
+  });
+};
+get("challenge-advance").onclick = () => send("challengeAdvance");
+get("challenge-leave").onclick = () => send("leaveChallenge");
+input("atmosphere").onchange = paint;
 get("fork").onclick = () => {
   if (state.worlds[0].done) {
     tip("此島模擬已結束，請先回溯。");

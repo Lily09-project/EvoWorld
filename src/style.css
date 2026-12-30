@@ -882,6 +882,20 @@ aside {
 }
 .heat-options {
   margin: 0 0 0.65rem;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.65rem 1rem;
+}
+.heat-options #heatKey {
+  flex-basis: 100%;
+}
+.challenge-panel:not([hidden]) {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  margin: 0.75rem 0;
 }
 #heatKey {
   margin: 0.25rem 0 0;

@@ -21,6 +21,14 @@ import {
 } from "./session.ts";
 import type { Log } from "./session.ts";
 import { canPack, know, pack, type Known } from "./packed.ts";
+import {
+  challengeEnd,
+  challenges,
+  challengeLog,
+  challengeResult,
+  feedLimit,
+  type Challenge,
+} from "./challenge.ts";
 let log = fresh(),
   worlds = [create(log.config)];
 let speed = 1,
@@ -31,6 +39,9 @@ let lastSent = 0;
 let marks: Snapshot[] = [],
   sent: number[] = [],
   known: Known[] = [];
+let challenge: Challenge | null = null;
+const outcome = () =>
+  challengeResult(log.tick, worlds[0].animals.length, finished(worlds[0]));
 function mark() {
   if (log.tick && log.tick % (5 * DAY) === 0) {
     marks.push(checkpoint(worlds, log.tick, log.commands.length));
@@ -39,6 +50,7 @@ function mark() {
 }
 // A deadline keeps the worker answering clicks when a large population cannot keep up with the clock.
 function progress(to: number, deadline = Infinity) {
+  if (challenge) to = Math.min(to, challengeEnd);
   while (
     log.tick < to &&
     !worlds.every(finished) &&
@@ -80,6 +92,12 @@ function emit(force = false, analysis = false, environment = false) {
       fork: log.fork,
       edits: log.commands.length - Number(log.fork !== null),
       archives: archives.map((a) => a.tick),
+      challenge: challenge && {
+        id: challenge,
+        remaining:
+          feedLimit - log.commands.filter((c) => c.kind === "feed").length,
+        result: outcome(),
+      },
     };
     self.postMessage(message, { transfer: blocks });
     sent = worlds.map((w) => historyOf(w).length);
@@ -105,6 +123,7 @@ function restore(next: Log, seek = false) {
   marks = kept;
   worlds = rebuilt;
   log = next;
+  challenge = null;
   speed = 0;
   fraction = 0;
 }
@@ -127,6 +146,23 @@ self.onmessage = ({ data: m }) => {
   try {
     if (m.type !== "auto" && m.type !== "save") token++;
     switch (m.type) {
+      case "challenge": {
+        if (!Object.hasOwn(challenges, m.id)) return;
+        saveBranch();
+        restore(challengeLog(m.id));
+        challenge = m.id;
+        break;
+      }
+      case "leaveChallenge":
+        challenge = null;
+        speed = 0;
+        break;
+      case "challengeAdvance":
+        if (challenge && outcome() === "進行中") {
+          speed = 0;
+          progress(log.tick + 10 * DAY);
+        }
+        break;
       case "cancel":
         return;
       case "neuroDemo": {
@@ -238,13 +274,17 @@ self.onmessage = ({ data: m }) => {
         break;
       }
       case "speed":
-        speed = m.value;
+        speed = challenge && outcome() !== "進行中" ? 0 : m.value;
         break;
       case "step":
         speed = 0;
         progress(Math.min(2000000, log.tick + 1));
         break;
       case "fork":
+        if (challenge) {
+          self.postMessage({ error: "結束挑戰後即可分岔。" });
+          return;
+        }
         if (log.commands.length >= 10000) {
           self.postMessage({ error: "操作已達上限，請另存紀錄並建立新世界。" });
           return;
@@ -264,6 +304,15 @@ self.onmessage = ({ data: m }) => {
         }
         break;
       case "edit":
+        if (
+          challenge &&
+          (outcome() !== "進行中" ||
+            m.kind !== "feed" ||
+            log.commands.filter((c) => c.kind === "feed").length >= feedLimit)
+        ) {
+          self.postMessage({ error: "挑戰期間固定降雨，最多可補食五次。" });
+          return;
+        }
         command(m.side, m.kind, m.x, m.y, m.value);
         break;
       case "seek": {
@@ -357,7 +406,12 @@ setInterval(() => {
     progress(from + steps, now + 40);
     // Time that could not be simulated is dropped, so a slow computer runs slower instead of falling behind.
     fraction = log.tick - from < steps ? 0 : fraction - steps;
-    if (worlds.every(finished) || log.tick >= 2000000) speed = 0;
+    if (
+      worlds.every(finished) ||
+      log.tick >= 2000000 ||
+      (challenge && outcome() !== "進行中")
+    )
+      speed = 0;
     emit(!speed);
   }
 }, 16);

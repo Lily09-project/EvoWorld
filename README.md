@@ -8,9 +8,11 @@
 
 **[在瀏覽器直接試玩](https://lily09-project.github.io/EvoWorld/)**　·　[3 分鐘 Demo 路線](#3-分鐘-demo-路線)　·　[30 組乾旱實驗](reports/drought.csv)　·　[測試與發布](https://github.com/Lily09-project/EvoWorld/actions/workflows/pages.yml)
 
-> **v1.9.0**　用「時間軸」查看每天的出生與死亡，指定步數回溯，再從「歷史」切回原進度。切換生態熱力圖，還可以比較兩島的生物、食物與死亡分布。[完整更新](CHANGELOG.md) · [發布檢查與外部待驗](docs/RELEASE_CHECKLIST.md)
+> **v1.9.1**　在「實驗室」開啟「生存挑戰」，用最多五次補食讓族群活到第 100 天。勾選地圖上方的「晝夜、降雨與個體軌跡」，可觀察選定個體的移動與新生光圈。[完整更新](CHANGELOG.md) · [發布檢查與外部待驗](docs/RELEASE_CHECKLIST.md)
 >
 > [驗收範圍](docs/ACCEPTANCE.md) · [效能](docs/PERFORMANCE.md) · [後續清單](PLAN.md)
+
+挑戰可選綠洲的「長期乾旱」或停止食物再生的「食物短缺」。可正常播放或一次前進 10 天。回溯或載入 JSON 會回到自由模擬。晝夜與雨線隨模擬時間呈現，使用減少動態效果設定時，雨線固定並關閉移動軌跡。
 
 | 桌機 · 觀察個體與族群 | 手機 · 地圖及時間控制 |
 | --- | --- |

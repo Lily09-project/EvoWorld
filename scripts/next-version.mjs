@@ -2,9 +2,23 @@ import assert from "node:assert/strict";
 import { chromium } from "playwright";
 import { preview } from "vite";
 import { create, DAY, defaults } from "../src/engine.ts";
-import { frame, fresh } from "../src/session.ts";
+import { frame, fresh, validate } from "../src/session.ts";
 import { Archive } from "../src/archive.ts";
 import { density } from "../src/heatmap.ts";
+import {
+  challengeEnd,
+  challengeLog,
+  challengeResult,
+} from "../src/challenge.ts";
+
+assert.equal(challengeResult(challengeEnd, 1, false), "挑戰成功");
+assert.equal(challengeResult(challengeEnd, 0, false), "族群滅絕");
+assert.equal(
+  challengeResult(challengeEnd - 1, 2000, true),
+  "達族群上限，挑戰提前結束",
+);
+for (const scenario of ["drought", "scarcity"])
+  validate(challengeLog(scenario));
 
 const sample = frame(create(defaults));
 sample.tick = DAY * 2;
@@ -93,6 +107,41 @@ try {
     assert.equal(await page.locator("#B").isVisible(), true);
     await page.locator("#heatMode").selectOption("animals");
     assert.match(await page.locator("#heatKey").innerText(), /兩島同尺度/);
+    await page.locator("#heatMode").selectOption("off");
+    const plain = await image();
+    await page.locator("#atmosphere").check();
+    assert(
+      (await image()) !== plain,
+      "Rain overlay should change the normal-rain island",
+    );
+    await page.locator("#challenge-menu").click();
+    await dialog.getByRole("button", { name: /長期乾旱/ }).click();
+    const status = page.locator("#challenge-status");
+    await status.filter({ hasText: /長期乾旱.*剩餘補食 5 次/ }).waitFor();
+    await page.locator("#challenge-advance").click();
+    await status.filter({ hasText: /10\.0／100/ }).waitFor();
+    assert.equal(await page.locator("#B").isVisible(), false);
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.locator("#step").click();
+    await page.waitForFunction(
+      () => document.querySelector("#scrub").max === "2001",
+    );
+    if (width === 1280) {
+      for (let day = 20; day <= 100; day += 10) {
+        await page.locator("#challenge-advance").click();
+        await page.waitForFunction(
+          (step) => document.querySelector("#scrub").max === String(step),
+          Math.min(day * DAY + 1, challengeEnd),
+        );
+      }
+      assert.match(await status.innerText(), /100\.0／100.*挑戰成功/);
+      assert(await page.locator("#challenge-advance").isDisabled());
+    }
+    await page.locator("#challenge-leave").click();
+    await status.waitFor({ state: "hidden" });
+    await page.locator("#challenge-menu").click();
+    await dialog.getByRole("button", { name: /食物短缺/ }).click();
+    await status.filter({ hasText: /食物短缺.*0\.0／100/ }).waitFor();
     assert(
       await page.evaluate(
         () => document.documentElement.scrollWidth <= innerWidth,
@@ -100,7 +149,10 @@ try {
     );
     assert.deepEqual(errors, []);
     await page.close();
-    console.log(width, "timeline, rewind, restore, heat layers passed");
+    console.log(
+      width,
+      "timeline, heat layers, survival scenarios and atmosphere passed",
+    );
   }
 } finally {
   await browser.close();

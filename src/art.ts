@@ -217,6 +217,7 @@ function miniature(c: Pen, a: Animal, size: number, time: number) {
 }
 import { paintHabitat } from "./habitat.ts";
 import { drawHeat } from "./heatmap.ts";
+import { paintTrail, paintWeather, type Atmosphere } from "./atmosphere.ts";
 export function draw(
   canvas: HTMLCanvasElement,
   world: Frame,
@@ -229,6 +230,7 @@ export function draw(
   seed = 0,
   mode = "terrain",
   heat?: { bins: Uint32Array; max: number },
+  atmosphere?: Atmosphere,
 ) {
   const width = canvas.clientWidth,
     height = canvas.clientHeight;
@@ -263,6 +265,15 @@ export function draw(
   if (heat) {
     drawHeat(c, heat.bins, heat.max);
     return;
+  }
+  if (atmosphere) {
+    paintWeather(
+      c,
+      atmosphere.motion ? time / 50 : world.tick,
+      world.env?.rain ?? world.rain,
+      atmosphere.motion,
+    );
+    paintTrail(c, atmosphere.trail, scale);
   }
   const halfWidth = width / scale / 2 + 3,
     halfHeight = height / scale / 2 + 3;
@@ -347,6 +358,11 @@ export function draw(
         2 * Math.PI,
       );
       c.stroke();
+      if (atmosphere) {
+        c.beginPath();
+        c.arc(a.x, a.y, base * (1 + t), 0, 2 * Math.PI);
+        c.stroke();
+      }
       c.globalAlpha = 1;
     }
     if (small(a)) {

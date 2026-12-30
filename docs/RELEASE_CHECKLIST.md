@@ -1,5 +1,14 @@
 # EvoWorld 發布檢查
 
+## v1.9.1
+
+- [x] 本機型別檢查、正式建置及 88 項 Node 測試通過。
+- [x] 在 1280 與 375 像素寬度驗證兩種挑戰、天數與剩餘補食提示、切回自由模擬，以及開啟畫面效果。桌機情境確認第 100 天判定成功並停止前進。
+- [x] 時間軸、回溯及熱力圖回歸通過。更新 README 與更新紀錄。
+- [ ] 外部驗收 E13、X01～X04 繼續待驗。設備及紀錄要求見 [v1.9.0](#v190)。
+
+PR 通過後合併，由 [main 發布工作流程](https://github.com/Lily09-project/EvoWorld/actions/workflows/pages.yml?query=branch%3Amain) 部署。核對部署工作與[正式站版本檔](https://lily09-project.github.io/EvoWorld/version.txt)的 SHA。
+
 ## v1.9.0
 
 ### 本機驗收
