@@ -26,7 +26,8 @@ import {
   challenges,
   challengeLog,
   challengeResult,
-  feedLimit,
+  levels,
+  type Difficulty,
   type Challenge,
 } from "./challenge.ts";
 let log = fresh(),
@@ -39,6 +40,7 @@ let lastSent = 0;
 let marks: Snapshot[] = [],
   sent: number[] = [],
   known: Known[] = [];
+let level: Difficulty = "normal";
 let challenge: Challenge | null = null;
 const outcome = () =>
   challengeResult(log.tick, worlds[0].animals.length, finished(worlds[0]));
@@ -94,8 +96,10 @@ function emit(force = false, analysis = false, environment = false) {
       archives: archives.map((a) => a.tick),
       challenge: challenge && {
         id: challenge,
+        level,
         remaining:
-          feedLimit - log.commands.filter((c) => c.kind === "feed").length,
+          levels[level].feeds -
+          log.commands.filter((c) => c.kind === "feed").length,
         result: outcome(),
       },
     };
@@ -151,6 +155,7 @@ self.onmessage = ({ data: m }) => {
         saveBranch();
         restore(challengeLog(m.id));
         challenge = m.id;
+        level = Object.hasOwn(levels, m.level) ? m.level : "normal";
         break;
       }
       case "leaveChallenge":
@@ -308,9 +313,10 @@ self.onmessage = ({ data: m }) => {
           challenge &&
           (outcome() !== "進行中" ||
             m.kind !== "feed" ||
-            log.commands.filter((c) => c.kind === "feed").length >= feedLimit)
+            log.commands.filter((c) => c.kind === "feed").length >=
+              levels[level].feeds)
         ) {
-          self.postMessage({ error: "挑戰期間固定降雨，最多可補食五次。" });
+          self.postMessage({ error: "挑戰中只能使用剩餘的補食次數。" });
           return;
         }
         command(m.side, m.kind, m.x, m.y, m.value);

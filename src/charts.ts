@@ -28,6 +28,17 @@ export function chart(
     }
     return [...rows[j].map((row) => row.count), w.animals.length];
   });
+  if (id === "chart" && !genes) {
+    const lines = sets.map(
+      (v, j) =>
+        `${j ? "B" : "A"} 島 · 最低 ${Math.min(...v)} ／ 最高 ${Math.max(...v)} 隻`,
+    );
+    if (sets.length === 2)
+      lines.push(
+        "目前相差 " + Math.abs(sets[0].at(-1)! - sets[1].at(-1)!) + " 隻",
+      );
+    get("range-summary").textContent = lines.join("　");
+  }
   const peak = Math.max(1, ...sets.flat());
   ctx.font = "11px system-ui";
   for (const i of [0, 0.5, 1]) {
@@ -59,6 +70,21 @@ export function chart(
       }
     });
     ctx.stroke();
+    if (!genes && values.length > 1) {
+      for (const n of new Set([Math.min(...values), Math.max(...values)])) {
+        const i = values.indexOf(n),
+          day = rows[j][i]?.day ?? end;
+        ctx.beginPath();
+        ctx.arc(
+          32 + ((width - 36) * (day - begin)) / Math.max(0.005, end - begin),
+          height - 20 - (n / peak) * (height - 30),
+          3.2,
+          0,
+          Math.PI * 2,
+        );
+        ctx.fill();
+      }
+    }
   });
   if (!genes) {
     ctx.fillStyle = "#69766b";

@@ -15,6 +15,7 @@ export const screens = [
   "fork",
   "tour",
   "ending",
+  "challenge-review",
   "society-pair",
   "society-life",
 ];
@@ -57,7 +58,12 @@ export async function show(page, url, panel) {
       () => document.querySelector("#scrub")?.max === "1000",
     );
   }
-  if (panel.startsWith("society-")) {
+  if (panel === "challenge-review") {
+    await page.click("#challenge-menu");
+    await page.click('[data-challenge="drought"]');
+    await page.click("#challenge-advance");
+    await page.waitForSelector("#challenge-review");
+  } else if (panel.startsWith("society-")) {
     await page.click("#society");
     await page.click('[data-view="pair"]');
     await page.click("#runSociety");
