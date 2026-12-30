@@ -137,6 +137,18 @@ try {
       assert.match(await status.innerText(), /100\.0／100.*挑戰成功/);
       assert(await page.locator("#challenge-advance").isDisabled());
     }
+    assert.equal(
+      await page.locator("#challenge-progress").evaluate((el) => el.value),
+      width === 1280 ? 100 : 10 + 1 / DAY,
+    );
+    await page.locator("#challenge-retry").click();
+    await status
+      .filter({ hasText: /長期乾旱.*0\.0／100.*剩餘補食 5 次/ })
+      .waitFor();
+    assert.equal(
+      await page.locator("#challenge-progress").evaluate((el) => el.value),
+      0,
+    );
     await page.locator("#challenge-leave").click();
     await status.waitFor({ state: "hidden" });
     await page.locator("#challenge-menu").click();

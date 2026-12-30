@@ -454,6 +454,7 @@ function render() {
       challenge.result;
     (get("challenge-advance") as HTMLButtonElement).disabled =
       challenge.result !== "進行中";
+    (get("challenge-progress") as HTMLProgressElement).value = state.tick / DAY;
   }
   if (!state.worlds[side]) side = 0;
   const w = world();
@@ -1125,6 +1126,9 @@ get("challenge-menu").onclick = () => {
   });
 };
 get("challenge-advance").onclick = () => send("challengeAdvance");
+get("challenge-retry").onclick = () => {
+  if (state.challenge) send("challenge", { id: state.challenge.id });
+};
 get("challenge-leave").onclick = () => send("leaveChallenge");
 input("atmosphere").onchange = paint;
 get("fork").onclick = () => {
