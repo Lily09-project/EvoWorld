@@ -8,7 +8,7 @@
 
 **[在瀏覽器直接試玩](https://lily09-project.github.io/EvoWorld/)**　·　[3 分鐘 Demo 路線](#3-分鐘-demo-路線)　·　[30 組乾旱實驗](reports/drought.csv)　·　[測試與發布](https://github.com/Lily09-project/EvoWorld/actions/workflows/pages.yml)
 
-> **v1.9.2**　生存挑戰以進度條顯示目前天數。按「重試同一情境」可回到第 0 天，補食次數恢復為五次。上一輪可從「歷史」開啟。[完整更新](CHANGELOG.md) · [發布檢查與外部待驗](docs/RELEASE_CHECKLIST.md)
+> **v1.9.3**　島嶼總覽以山景和四項生態數據呈現世界狀態。播放列、實驗室與觀察板可各自收合，研究室和彈窗沿用森林綠配色。[完整更新](CHANGELOG.md) · [發布檢查與外部待驗](docs/RELEASE_CHECKLIST.md)
 >
 > [驗收範圍](docs/ACCEPTANCE.md) · [效能](docs/PERFORMANCE.md) · [後續清單](PLAN.md)
 
@@ -18,7 +18,9 @@
 | --- | --- |
 | ![翡翠島與右側的性狀面板](docs/screenshots/desktop.png) | ![手機直向模擬畫面](docs/screenshots/mobile.png) |
 
-兩張圖皆由種子 2048 的初始世界擷取。
+[查看深色模式](docs/screenshots/redesign-dark.png)。
+
+以上截圖皆使用種子 2048，顯示模擬第 5 天的世界。
 
 | 功能 | 可以做什麼 | 方法與限制 |
 | --- | --- | --- |

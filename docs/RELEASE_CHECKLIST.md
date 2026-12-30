@@ -1,5 +1,16 @@
 # EvoWorld 發布檢查
 
+## v1.9.3
+
+- [x] 島嶼總覽以山景和四項生態數據呈現世界狀態。播放列、實驗室與觀察板可各自收合，研究室和彈窗沿用森林綠配色。
+- [x] 本機型別檢查、正式建置與 88 項 Node 測試通過。
+- [x] 9 種視窗尺寸通過版面檢查。桌機、平板及手機模擬操作通過，並重跑 `scripts/next-version.mjs`。
+- [x] 14 個畫面或狀態在兩種寬度與深淺色模式下共 56 組 axe 與對比檢查通過。
+- [x] 更新 README、桌機及手機截圖、深色模式預覽與更新紀錄。
+- [ ] 外部驗收 E13、X01～X04 保留待驗。設備及紀錄要求見 [v1.9.0](#v190)。
+
+部署以 [GitHub Actions](https://github.com/Lily09-project/EvoWorld/actions/workflows/pages.yml?query=branch%3Amain) 與[正式站版本檔](https://lily09-project.github.io/EvoWorld/version.txt)為準。
+
 ## v1.9.2
 
 - [x] 本機型別檢查、建置及 88 項 Node 測試通過。

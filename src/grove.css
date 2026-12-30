@@ -1,0 +1,385 @@
+/* Island field guide */
+@media screen {
+  :root {
+    --ink: #115c48;
+    --soft: #def2df;
+    --stroke: #cedfd5;
+    --paper: #fffefa;
+    --wash: #eef5eb;
+    --lift: 0 4px 14px #153b2e0a, 0 1px 2px #153b2e0c;
+    background: #f1f5ed;
+    color: #193c33;
+    accent-color: var(--ink);
+  }
+  html.dark {
+    --paper: #19342e;
+    --wash: #112a26;
+    --stroke: #38594f;
+    --soft: #285343;
+    --lift: 0 5px 18px #07181233;
+  }
+  body {
+    background: linear-gradient(180deg, var(--soft), transparent 28rem);
+  }
+  html header {
+    background: #103c35;
+    color: #f6fff6;
+    border: 0;
+    box-shadow: 0 2px 12px #0a332521;
+  }
+  header .brand,
+  html header .tagline {
+    color: #f6fff6;
+  }
+  header .brand svg {
+    color: #153d2a;
+    background: #c9f78b;
+    border-radius: 50% 50% 50% 15%;
+  }
+  html header .tagline {
+    color: #c0ddcc;
+    border-color: #46685c;
+    font-size: 14px;
+    letter-spacing: 0.08em;
+  }
+  header #theme {
+    border-color: #64877a;
+  }
+  html header button:hover {
+    background: #29564c;
+    color: white;
+  }
+  html header #new {
+    color: #153d2a;
+    background: #c9f78b;
+  }
+  html header #new:hover {
+    background: #e1ffad;
+  }
+  main .top {
+    gap: 0;
+    background: var(--paper);
+    margin: 16px 0;
+    padding: 0;
+    border: 1px solid var(--stroke);
+    border-radius: 18px;
+    box-shadow: var(--lift);
+  }
+  .top > div:first-child {
+    background:
+      linear-gradient(90deg, #e0f5dd 2%, transparent 65%),
+      url(./ridge.svg) right bottom/auto 100% no-repeat,
+      #e0f5dd;
+    border-radius: 17px 0 0 17px;
+    padding: 17px 20px;
+    flex: 1;
+    min-width: 0;
+    color: #103c35;
+  }
+  .top #title {
+    font-weight: 800;
+    overflow-wrap: anywhere;
+    text-shadow: 0 1px 3px #ecffe8;
+  }
+  html .top #seed {
+    white-space: normal;
+    overflow-wrap: anywhere;
+    color: #315d4b;
+    text-shadow: 0 1px 2px #ecffe8;
+  }
+  .dark .top > div:first-child {
+    background-color: #153e35;
+    background-image:
+      linear-gradient(90deg, #153e35 30%, #153e354d 85%), url(./ridge.svg);
+    color: #edffec;
+  }
+  html.dark .top :is(#seed, #title) {
+    color: #edffec;
+    text-shadow: 0 1px 3px #10291c;
+  }
+  .top .stats {
+    justify-content: space-evenly;
+    flex: 1.45;
+  }
+  .stats div {
+    border-color: var(--stroke);
+    flex: 1;
+    padding: 0 1vw;
+    text-align: center;
+  }
+  .stats strong {
+    font-weight: 750;
+    letter-spacing: -0.03em;
+  }
+  .stats small:before {
+    border-radius: 50% 50% 50% 0;
+    transform: rotate(-22deg);
+  }
+  .top #fork {
+    margin-right: 16px;
+  }
+  html .start-here {
+    padding: 12px 16px;
+    background: var(--paper);
+    border-inline-start: 5px solid #e7ad46;
+    box-shadow: var(--lift);
+  }
+  .start-here p {
+    font-size: 14px;
+    line-height: 1.5;
+    margin: 3px 0 0;
+  }
+  .field-tools {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+    margin-bottom: 12px;
+  }
+  .field-tools .view-options {
+    flex: 1 0 auto;
+    margin: 0;
+  }
+  .field-tools .heat-options {
+    margin: 0;
+    font-size: 14px;
+    color: var(--ink);
+  }
+  .heat-options label {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    cursor: pointer;
+  }
+  .heat-options input {
+    width: 17px;
+    height: 17px;
+    margin: 0;
+  }
+  html :is(select, dialog input[type="number"]) {
+    background: var(--paper);
+    border: 1px solid var(--stroke);
+    border-radius: 9px;
+    padding: 7px;
+    color: inherit;
+    font: inherit;
+    max-width: 100%;
+  }
+  .field-tools .view-options button {
+    background: var(--paper);
+  }
+  .field-tools .view-options [aria-expanded="true"] {
+    background: var(--soft);
+    border-color: color-mix(in srgb, var(--ink) 30%, transparent);
+  }
+  html
+    :is(
+      .field,
+      aside,
+      .charts > div,
+      .controls,
+      #seasonBar,
+      #ending,
+      .extras button
+    ) {
+    box-shadow: var(--lift);
+  }
+  html
+    :is(aside, .charts > div, .controls, dialog, .extras button, #seasonBar) {
+    background: var(--paper);
+  }
+  .field {
+    outline: 1px solid #0b362626;
+    outline-offset: -1px;
+  }
+  .field .tool,
+  .field .zoom {
+    box-shadow: 0 4px 16px #0f3d3940;
+    border-radius: 16px;
+  }
+  html .field .tool button.on,
+  html .tabs button.on,
+  html .speeds button.on {
+    background: var(--ink);
+    color: var(--paper);
+    box-shadow: 0 2px 6px #113b3026;
+  }
+  html :is(.tabs, .speeds, .portrait) {
+    background: var(--wash);
+  }
+  #inspect .portrait {
+    border-radius: 14px;
+    background: linear-gradient(115deg, var(--soft), var(--wash));
+    border: 1px solid var(--stroke);
+  }
+  #inspect h3,
+  .charts h2,
+  #modal h3 {
+    color: var(--ink);
+    letter-spacing: 0.04em;
+  }
+  #inspect .row {
+    border-color: var(--stroke);
+  }
+  .extras button {
+    border: 1px solid var(--stroke);
+  }
+  html .extras button:hover,
+  .field-tools button:hover {
+    color: var(--ink);
+    box-shadow: inset 0 0 0 1px var(--ink);
+  }
+  html dialog {
+    border: 1px solid var(--stroke);
+    box-shadow: 0 22px 90px #061f1c47;
+    border-radius: 22px;
+  }
+  dialog::backdrop {
+    background: #061e1ccd;
+    backdrop-filter: blur(4px);
+  }
+  dialog .close {
+    border-radius: 50%;
+    background: var(--soft);
+    width: 38px;
+    color: var(--ink);
+    padding: 0;
+  }
+  #modal > h2:first-child {
+    color: var(--ink);
+    padding: 4px 44px 16px 0;
+    border-bottom: 1px solid var(--stroke);
+    margin-bottom: 16px;
+    line-height: 1.4;
+  }
+  #modal > h2:first-child:before,
+  .charts h2:before {
+    content: "";
+    display: inline-block;
+    width: 12px;
+    height: 16px;
+    background: #72b862;
+    border-radius: 80% 0;
+    margin-right: 9px;
+  }
+  #modal p {
+    line-height: 1.75;
+  }
+  #modal :is(th, .kin-card, .bstat, .so-meter, details) {
+    background: var(--wash);
+    border-radius: 8px;
+  }
+  #modal :is(td, th) {
+    border-color: var(--stroke);
+  }
+  #modal :is(.so-tabs, .kin-tools, .btools, .in-bar, .envTools) {
+    padding-block: 8px;
+    border-bottom: 1px solid var(--stroke);
+  }
+  #modal summary {
+    cursor: pointer;
+    color: var(--ink);
+    padding: 8px;
+  }
+  #setup .primary {
+    width: 100%;
+    min-height: 44px;
+  }
+  @media (max-width: 1040px) {
+    .top > div:first-child {
+      background-size:
+        auto,
+        70% auto;
+      padding: 16px 12px;
+    }
+    .top .stats {
+      flex: 1.6;
+    }
+    .field-tools .view-options {
+      flex-basis: 100%;
+    }
+  }
+  @media (max-width: 800px) {
+    main .top {
+      flex-wrap: wrap;
+      margin: 12px 0;
+      position: relative;
+    }
+    .top > div:first-child {
+      border-radius: 17px 17px 0 0;
+      flex-basis: 100%;
+      background-size:
+        auto,
+        auto 100%;
+      background-position:
+        center,
+        70% bottom;
+      background-repeat: no-repeat;
+    }
+    .top .stats {
+      flex-basis: 100%;
+      padding: 10px 0;
+    }
+    .top #fork {
+      position: absolute;
+      top: 18px;
+      right: 0;
+      padding: 9px 12px;
+      margin-right: 10px;
+    }
+    .top:has(#fork:not([hidden])) > div:first-child {
+      padding-right: 124px;
+    }
+    .stats div {
+      padding: 0 2px;
+    }
+  }
+  @media (max-width: 540px) {
+    .top > div:first-child {
+      background-position:
+        center,
+        40% bottom;
+      padding: 12px;
+    }
+    .top #title {
+      font-size: 22px;
+    }
+    .field-tools {
+      gap: 8px;
+    }
+    .field-tools .heat-options {
+      font-size: 13px;
+      gap: 6px 12px;
+    }
+    html .start-here {
+      padding: 10px;
+      gap: 4px;
+    }
+    .start-here div {
+      flex-basis: 100%;
+    }
+    .start-here p {
+      font-size: 13px;
+    }
+    html dialog {
+      padding: 18px 14px;
+    }
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    button {
+      transition:
+        background-color 0.16s,
+        color 0.16s,
+        box-shadow 0.16s;
+    }
+    dialog[open] {
+      animation: unfold 0.18s ease-out;
+    }
+    @keyframes unfold {
+      from {
+        opacity: 0;
+        translate: 0 6px;
+      }
+    }
+  }
+}

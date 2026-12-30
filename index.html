@@ -104,34 +104,37 @@
         </div>
         <div id="mapKey"></div>
       </section>
-      <div class="view-options" role="group" aria-label="畫面配置">
-        <button aria-controls="playback" aria-expanded="true">
-          <i data-lucide="sliders-horizontal"></i>播放列
-        </button>
-        <button aria-controls="lab" aria-expanded="true">
-          <i data-lucide="flask-conical"></i>實驗室
-        </button>
-        <button aria-controls="details" aria-expanded="true">
-          <i data-lucide="panel-right"></i>觀察板
-        </button>
-        <button id="fullscreen" aria-pressed="false">
-          <i data-lucide="maximize"></i><span>全螢幕</span>
-        </button>
-      </div>
-      <div class="heat-options">
-        <label class="heat-control">
-          生態熱力圖
-          <select id="heatMode">
-            <option value="off">關閉</option>
-            <option value="animals">生物密度</option>
-            <option value="food">食物密度</option>
-            <option value="deaths">最近一天死亡分布</option>
-          </select>
-        </label>
-        <label
-          ><input id="atmosphere" type="checkbox" /> 晝夜、降雨與個體軌跡</label
-        >
-        <p id="heatKey" hidden></p>
+      <div class="field-tools">
+        <div class="view-options" role="group" aria-label="畫面配置">
+          <button aria-controls="playback" aria-expanded="true">
+            <i data-lucide="sliders-horizontal"></i>播放列
+          </button>
+          <button aria-controls="lab" aria-expanded="true">
+            <i data-lucide="flask-conical"></i>實驗室
+          </button>
+          <button aria-controls="details" aria-expanded="true">
+            <i data-lucide="panel-right"></i>觀察板
+          </button>
+          <button id="fullscreen" aria-pressed="false">
+            <i data-lucide="maximize"></i><span>全螢幕</span>
+          </button>
+        </div>
+        <div class="heat-options">
+          <label class="heat-control">
+            生態熱力圖
+            <select id="heatMode">
+              <option value="off">關閉</option>
+              <option value="animals">生物密度</option>
+              <option value="food">食物密度</option>
+              <option value="deaths">最近一天死亡分布</option>
+            </select>
+          </label>
+          <label
+            ><input id="atmosphere" type="checkbox" />
+            晝夜、降雨與個體軌跡</label
+          >
+          <p id="heatKey" hidden></p>
+        </div>
       </div>
       <div class="layout">
         <div class="field">
