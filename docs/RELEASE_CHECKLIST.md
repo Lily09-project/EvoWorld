@@ -1,5 +1,16 @@
 # EvoWorld 發布檢查
 
+## v1.9.4
+
+- [x] 本機型別檢查、正式建置與 88 項 Node 測試通過。
+- [x] 使用 `node scripts/next-version.mjs` 驗證桌機與手機寬度。確認族群變化與存活數一致、補食後由五格變四格、重試後恢復五格與開局族群。
+- [x] 通過 9 種視窗尺寸的版面檢查。新增區塊另測 320、375、1280 像素的深淺色模式，6 組均無水平溢位或 axe 違規。
+- [x] 14 個畫面或狀態在兩種寬度與深淺色模式下共 56 組 axe 與對比檢查通過。
+- [x] 更新 README、版本號與更新紀錄。
+- [ ] 外部驗收 E13、X01～X04 保留待驗。設備及紀錄要求見 [v1.9.0](#v190)。
+
+部署以 [GitHub Actions](https://github.com/Lily09-project/EvoWorld/actions/workflows/pages.yml?query=branch%3Amain) 與[正式站版本檔](https://lily09-project.github.io/EvoWorld/version.txt)為準。
+
 ## v1.9.3
 
 - [x] 島嶼總覽以山景和四項生態數據呈現世界狀態。播放列、實驗室與觀察板可各自收合，研究室和彈窗沿用森林綠配色。

@@ -54,7 +54,7 @@ import { ending } from "./ending.ts";
 import { pinch, whole, type Grip, type Point } from "./gestures.ts";
 import { density, type HeatMode } from "./heatmap.ts";
 import { showTimeline } from "./timeline.ts";
-import { challenges, type Challenge } from "./challenge.ts";
+import { challenges, feedLimit, type Challenge } from "./challenge.ts";
 import type { TrailPoint } from "./atmosphere.ts";
 
 const get = (id: string) => document.getElementById(id)!;
@@ -453,6 +453,13 @@ function render() {
       challenge.remaining +
       " 次 · " +
       challenge.result;
+    const delta = state.worlds[0].animals.length - state.config.count;
+    get("challenge-change").textContent = delta
+      ? `比開局${delta > 0 ? "多" : "少"} ${Math.abs(delta)} 隻`
+      : "族群與開局相同";
+    get("challenge-food").textContent =
+      "●".repeat(challenge.remaining) +
+      "○".repeat(feedLimit - challenge.remaining);
     (get("challenge-advance") as HTMLButtonElement).disabled =
       challenge.result !== "進行中";
     (get("challenge-progress") as HTMLProgressElement).value = state.tick / DAY;

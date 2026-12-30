@@ -118,8 +118,21 @@ try {
     await dialog.getByRole("button", { name: /長期乾旱/ }).click();
     const status = page.locator("#challenge-status");
     await status.filter({ hasText: /長期乾旱.*剩餘補食 5 次/ }).waitFor();
+    const change = page.locator("#challenge-change");
+    const food = page.locator("#challenge-food");
+    assert.equal(await change.innerText(), "族群與開局相同");
+    assert.equal(await food.innerText(), "●●●●●");
     await page.locator("#challenge-advance").click();
     await status.filter({ hasText: /10\.0／100/ }).waitFor();
+    const delta =
+      Number(await page.locator("#stats strong").first().innerText()) -
+      challengeLog("drought").config.count;
+    assert.equal(
+      await change.innerText(),
+      delta
+        ? `比開局${delta > 0 ? "多" : "少"} ${Math.abs(delta)} 隻`
+        : "族群與開局相同",
+    );
     assert.equal(await page.locator("#B").isVisible(), false);
     await page.emulateMedia({ reducedMotion: "reduce" });
     await page.locator("#step").click();
@@ -154,6 +167,14 @@ try {
     await page.locator("#challenge-menu").click();
     await dialog.getByRole("button", { name: /食物短缺/ }).click();
     await status.filter({ hasText: /食物短缺.*0\.0／100/ }).waitFor();
+    await page.click('[data-tool="feed"]');
+    await page.click("#A");
+    await status.filter({ hasText: /剩餘補食 4 次/ }).waitFor();
+    assert.equal(await food.innerText(), "●●●●○");
+    await page.click("#challenge-retry");
+    await status.filter({ hasText: /剩餘補食 5 次/ }).waitFor();
+    assert.equal(await food.innerText(), "●●●●●");
+    assert.equal(await change.innerText(), "族群與開局相同");
     assert(
       await page.evaluate(
         () => document.documentElement.scrollWidth <= innerWidth,
