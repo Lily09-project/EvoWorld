@@ -67,7 +67,7 @@ async function check(panel, colorScheme, width) {
   }
 }
 try {
-  const jobs = screens.flatMap((panel) =>
+  const jobs = [...screens, "journal"].flatMap((panel) =>
     ["light", "dark"].flatMap((scheme) =>
       [390, 1280].map((width) => [panel, scheme, width]),
     ),

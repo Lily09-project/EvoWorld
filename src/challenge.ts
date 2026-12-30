@@ -16,10 +16,14 @@ export const challenges = {
 } as const;
 export type Challenge = keyof typeof challenges;
 
-export function challengeLog(id: Challenge) {
+export function todaySeed(date = new Date()) {
+  return Number(date.toISOString().slice(0, 10).replaceAll("-", ""));
+}
+export function challengeLog(id: Challenge, daily?: number) {
   const scenario = challenges[id];
   const config: Config = {
     ...defaults,
+    ...(daily && id === "extreme" ? { seed: daily, daily: true } : {}),
     habitat: scenario.habitat,
     ...(id === "extreme"
       ? { seasonal: true, ecology: true, disasters: true }

@@ -66,12 +66,19 @@ export function lineage(
   function render(center = false) {
     const { members, selected: a, parent, roster, tick } = tree;
     const path = ancestralPath(members, a.id);
+    const ancestors = new Set(path.map((m) => m.id));
+
     const shared = path.findLast((m) => fork !== null && m.born <= fork);
     const children = new Map<number, Member[]>();
     for (const m of members) {
       if (!children.has(m.parent)) children.set(m.parent, []);
       children.get(m.parent)!.push(m);
     }
+    const countChildren = (id: number) => children.get(id)?.length ?? 0;
+    const leader = members.reduce(
+      (best, m) => (countChildren(m.id) > countChildren(best.id) ? m : best),
+      members[0],
+    );
     if (center) path.forEach((m) => open.add(m.id));
     const rows: Member[] = [];
     const todo = [members[0]];
@@ -114,14 +121,14 @@ export function lineage(
    )
    .join("")}</select>
  ${btn("home", "返回原選取")}${shared ? btn("switch", `到 ${side ? "A" : "B"} 島 · 共同祖先 #${shared.id}`) : ""}</div>
- <div class="kin-path">祖先路徑 ${path.map((m) => btn("id" + m.id, "#" + m.id)).join(" → ")}</div>
+ <div class="kin-leader">最多子代 ${btn("id" + leader.id, "#" + leader.id + " · " + countChildren(leader.id) + " 隻")}</div><div class="kin-path">祖先路徑 ${path.map((m) => btn("id" + m.id, "#" + m.id)).join(" → ")}</div>
  <div class="kin-body"><div class="kin-left"><div class="kin-tools">${btn("view", list ? "圖形" : "清單")}${btn("center", "置中")}${btn("minus", "−", 'aria-label="縮小樹"')}${Math.round(zoom * 100)}%${btn("plus", "＋", 'aria-label="放大樹"')}</div>
  <div class="kin-nodes ${list ? "simple" : ""}" style="font-size:${zoom}rem">${shown
    .slice(page * 30, page * 30 + 30)
    .map(
      (
        m,
-     ) => `<div class="kin-node" style="margin-left:${Math.min(list ? 4 : 12, m.generation - 1) * (list ? 0.55 : 1.45)}em">
+     ) => `<div class="kin-node ${ancestors.has(m.id) ? "ancestor" : ""}" style="margin-left:${Math.min(list ? 4 : 12, m.generation - 1) * (list ? 0.55 : 1.45)}em">
  ${children.has(m.id) && !gen ? btn("open" + m.id, open.has(m.id) ? "−" : "＋", `aria-label="分支 #${m.id}" aria-expanded="${open.has(m.id)}"`) : "<span>└</span>"}
  ${btn("id" + m.id, `G${m.generation}　#${m.id} · ${label(m)} · ${status(m)}`, `class="leaf ${m.died ? "gone" : ""}" aria-pressed="${m.id === id}"`)}</div>`,
    )

@@ -96,6 +96,7 @@ function emit(force = false, analysis = false, environment = false) {
       archives: archives.map((a) => a.tick),
       challenge: challenge && {
         id: challenge,
+        daily: log.config.daily ? log.config.seed : undefined,
         level,
         remaining:
           levels[level].feeds -
@@ -153,7 +154,7 @@ self.onmessage = ({ data: m }) => {
       case "challenge": {
         if (!Object.hasOwn(challenges, m.id)) return;
         saveBranch();
-        restore(challengeLog(m.id));
+        restore(challengeLog(m.id, m.daily));
         challenge = m.id;
         level = Object.hasOwn(levels, m.level) ? m.level : "normal";
         break;

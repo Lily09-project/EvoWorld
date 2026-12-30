@@ -22,6 +22,8 @@ export function validate(input: Log) {
     Number.isSafeInteger(n) && n >= min && n <= max;
   if (
     input.version !== 1 ||
+    ![undefined, true].includes(input.config.daily) ||
+    (input.config.daily && !input.config.seasonal) ||
     ![undefined, true, false].includes(input.config.ecology) ||
     ![
       input.config.seasonal,
@@ -31,8 +33,12 @@ export function validate(input: Log) {
     ].every((v) => v === undefined || typeof v === "boolean") ||
     (input.config.seasonal && (!input.config.ecology || input.config.brain)) ||
     (input.config.ecology
-      ? input.engine !== (input.config.seasonal ? "1.2.0" : "1.1.0") ||
-        input.config.count < 2
+      ? input.engine !==
+          (input.config.daily
+            ? "1.3.0"
+            : input.config.seasonal
+              ? "1.2.0"
+              : "1.1.0") || input.config.count < 2
       : input.engine !== undefined && input.engine !== "1.0.0") ||
     ![undefined, "grass", "sparse", "oasis"].includes(input.config.habitat) ||
     ![undefined, true, false].includes(input.config.clone) ||
@@ -78,7 +84,13 @@ export function validate(input: Log) {
 export function fresh(config = defaults): Log {
   return {
     version: 1,
-    engine: config.seasonal ? "1.2.0" : config.ecology ? "1.1.0" : "1.0.0",
+    engine: config.daily
+      ? "1.3.0"
+      : config.seasonal
+        ? "1.2.0"
+        : config.ecology
+          ? "1.1.0"
+          : "1.0.0",
     config,
     tick: 0,
     fork: null,

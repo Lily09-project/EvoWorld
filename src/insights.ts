@@ -35,7 +35,13 @@ function download(blob: Blob, name: string) {
 }
 export function openInsights(state: Input, dead: Archive[], host: HTMLElement) {
   const { worlds, config, tick, fork, commands } = state;
-  const engine = config.seasonal ? "1.2.0" : config.ecology ? "1.1.0" : "1.0.0";
+  const engine = config.daily
+    ? "1.3.0"
+    : config.seasonal
+      ? "1.2.0"
+      : config.ecology
+        ? "1.1.0"
+        : "1.0.0";
   const all = worlds.map((w, i) => w.animals.concat(dead[i].since()));
   const roots = all[0]
     .filter((a) => !a.parent)
