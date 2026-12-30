@@ -143,7 +143,7 @@ try {
     );
     await page.locator("#challenge-retry").click();
     await status
-      .filter({ hasText: /長期乾旱.*0\.0／100.*剩餘補食 5 次/ })
+      .filter({ hasText: /長期乾旱 · 0\.0／100 天 · 剩餘補食 5 次/ })
       .waitFor();
     assert.equal(
       await page.locator("#challenge-progress").evaluate((el) => el.value),
