@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 120">
+<defs>
+<path id="fir" d="M0 0l-7 16h3l-8 15h5l-8 16h30L7 31h5L4 16h3Z"/>
+<g id="grove"><use href="#fir" transform="translate(6 16) scale(.72)"/><use href="#fir" x="22"/><use href="#fir" transform="translate(37 23) scale(.6)"/></g>
+</defs>
+<circle cx="268" cy="48" r="34" fill="#ffd883"/>
+<path d="M0 115L110 84 166 55 188 60 230 38 291 70 359 26 400 59V120H0" fill="#aad6b6"/>
+<path d="M60 120L167 82 211 88 313 50 364 72 400 55V120" fill="#65b198"/>
+<path d="M106 120Q250 43 400 108V120" fill="#40927c"/>
+<g fill="#206858"><use href="#grove" x="310" y="53"/><use href="#grove" x="355" y="37"/><use href="#grove" transform="translate(246 80) scale(.62)"/><path d="M192 120L400 65V120"/></g>
+<g fill="#10493e"><use href="#grove" x="205" y="80"/><use href="#grove" x="293" y="83"/><use href="#grove" transform="translate(352 50) scale(1.6)"/><path d="M0 120Q130 99 210 108T400 85V120"/></g>
+<path fill="none" stroke="#196353" stroke-width="2.4" stroke-linecap="round" d="M148 30q6 0 10 6 2-6 9-8m8-10q4 0 7 4 1-4 6-6m5 17q4 0 7 4 1-4 6-6"/>
+</svg>

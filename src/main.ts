@@ -7,6 +7,7 @@ import { frameScheduler } from "./scheduler.ts";
 import { chart, exportCard } from "./charts.ts";
 import { chance, forkRain, summaryHtml } from "./analysis.ts";
 import "./style.css";
+import "./grove.css";
 import "./theme";
 import "./view";
 import {
