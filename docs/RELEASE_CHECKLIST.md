@@ -1,5 +1,14 @@
 # EvoWorld 發布檢查
 
+## v1.9.2
+
+- [x] 本機型別檢查、建置及 88 項 Node 測試通過。
+- [x] 在桌機與手機寬度確認進度條和模擬天數同步。同情境重試回到第 0 天並恢復五次補食。
+- [x] 更新 README 與更新紀錄。使用 `node scripts/next-version.mjs` 重跑新增流程。
+- [ ] 外部驗收 E13、X01～X04 保留待驗。設備及紀錄要求見 [v1.9.0](#v190)。
+
+部署以 [GitHub Actions](https://github.com/Lily09-project/EvoWorld/actions/workflows/pages.yml?query=branch%3Amain) 與[正式站版本檔](https://lily09-project.github.io/EvoWorld/version.txt)為準。
+
 ## v1.9.1
 
 - [x] 本機型別檢查、正式建置及 88 項 Node 測試通過。

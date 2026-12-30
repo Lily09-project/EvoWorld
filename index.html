@@ -229,7 +229,14 @@
         hidden
       >
         <strong id="challenge-status"></strong>
+        <progress
+          id="challenge-progress"
+          max="100"
+          value="0"
+          aria-label="生存挑戰天數"
+        ></progress>
         <button id="challenge-advance" type="button">前進 10 天</button>
+        <button id="challenge-retry" type="button">重試同一情境</button>
         <button id="challenge-leave" type="button">回到自由模擬</button>
       </section>
       <div id="guide" role="status" hidden></div>
