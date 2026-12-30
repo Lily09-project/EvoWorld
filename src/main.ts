@@ -54,7 +54,14 @@ import { ending } from "./ending.ts";
 import { pinch, whole, type Grip, type Point } from "./gestures.ts";
 import { density, type HeatMode } from "./heatmap.ts";
 import { showTimeline } from "./timeline.ts";
-import { challenges, feedLimit, type Challenge } from "./challenge.ts";
+import {
+  challenges,
+  levels,
+  grade,
+  bestScore,
+  type Challenge,
+  type Difficulty,
+} from "./challenge.ts";
 import type { TrailPoint } from "./atmosphere.ts";
 
 const get = (id: string) => document.getElementById(id)!;
@@ -106,7 +113,12 @@ createIcons({
   },
 });
 type State = {
-  challenge: { id: Challenge; remaining: number; result: string } | null;
+  challenge: {
+    id: Challenge;
+    level: Difficulty;
+    remaining: number;
+    result: string;
+  } | null;
   worlds: Frame[];
   config: Config;
   tick: number;
@@ -298,7 +310,7 @@ function inspector() {
     btn.classList.toggle("on", active);
     btn.setAttribute("aria-pressed", String(active));
   });
-  const relatives = w.animals.filter((b) => b.family === a?.family);
+
   if (tab === "events") {
     box.innerHTML =
       "<h2>近期事件</h2><small>每日首筆出生與死亡 · 環境變動</small>" +
@@ -310,6 +322,7 @@ function inspector() {
     return;
   }
   if (tab === "family") {
+    const relatives = w.animals.filter((b) => b.family === a.family);
     const records = recent[side].get(a.family) ?? [];
     const key = [side, a.family, records.at(-1), relatives.length].join("/");
     if (box.querySelector(".member") && box.dataset.tree === key) return;
@@ -361,6 +374,18 @@ function inspector() {
     "</small></div></div>";
   const html =
     portrait +
+    stat(
+      "狀態",
+      !current
+        ? "生命結束"
+        : a.energy < 15
+          ? "低能量 · 急需食物"
+          : a.energy < 35
+            ? "飢餓"
+            : a.energy >= a.threshold
+              ? "能量達繁殖門檻"
+              : "累積繁殖能量",
+    ) +
     stat("能量", Math.round(a.energy) + " / 120") +
     '<meter min="0" max="120" value="' +
     a.energy +
@@ -388,7 +413,7 @@ function inspector() {
     (family ? "on" : "") +
     '">' +
     (family ? "全部家族" : "追蹤家族") +
-    "</button></div>";
+    '</button></div><button id="track-child">跟隨最新存活子代</button>';
   if (!get("animal") || box.dataset.id !== String(a.id)) {
     box.innerHTML = html;
     box.dataset.id = String(a.id);
@@ -440,11 +465,48 @@ function showEnding() {
   get("ending-back").dataset.tick = String(back);
 }
 let lastChart = 0;
+function updateChallengeReview() {
+  const list = get("challenge-records");
+  const history = state.worlds[0].history;
+  if (list.childElementCount === Math.floor(state.tick / (10 * DAY))) return;
+  const rows = history.filter((row) => row.day > 0 && row.day % 10 === 0);
+  if (list.childElementCount === rows.length) return;
+  let previous = state.config.count;
+  list.replaceChildren(
+    ...rows.map(({ day, count }) => {
+      const item = document.createElement("li");
+      const delta = count - previous;
+      previous = count;
+      const change = delta === 0 ? "持平" : (delta > 0 ? "+" : "") + delta;
+      item.textContent = `第 ${day} 天 · ${count} 隻（${change}）`;
+      return item;
+    }),
+  );
+}
 function render() {
   if (!state) return;
   const challenge = state.challenge;
   get("challenge-panel").hidden = !challenge;
+  const review = get("challenge-review") as HTMLDetailsElement;
+  review.hidden = !challenge || state.tick < 10 * DAY;
+  if (review.hidden && review.open) review.open = false;
+  const summary = get("challenge-score");
+  summary.hidden = !challenge || challenge.result === "進行中";
   if (challenge) {
+    const feedLimit = levels[challenge.level].feeds;
+    if (summary.hidden) summary.textContent = "";
+    else if (!summary.textContent) {
+      const n = state.worlds[0].animals.length;
+      const { rank, score } = grade(
+        state.tick,
+        n,
+        challenge.remaining,
+        challenge.level,
+      );
+      const best = bestScore(challenge.id, challenge.level, score);
+      summary.textContent = `本輪 ${rank} 級 · ${score} 分 ｜ 存活 ${n} 隻 · 用掉 ${feedLimit - challenge.remaining} 次補食 ｜ ${best === undefined ? "無法儲存紀錄" : "同難度最佳 " + best + " 分"}`;
+    }
+    updateChallengeReview();
     get("challenge-status").textContent =
       challenges[challenge.id].title +
       " · " +
@@ -452,7 +514,9 @@ function render() {
       "／100 天 · 剩餘補食 " +
       challenge.remaining +
       " 次 · " +
-      challenge.result;
+      challenge.result +
+      " · " +
+      levels[challenge.level].title;
     const delta = state.worlds[0].animals.length - state.config.count;
     get("challenge-change").textContent = delta
       ? `比開局${delta > 0 ? "多" : "少"} ${Math.abs(delta)} 隻`
@@ -588,11 +652,39 @@ function render() {
     lastChart = performance.now();
     bars("chart");
     bars("genes", true);
+    const count = w.animals.length;
+    const before = w.history.at(-2)?.count;
+    const notice = !count
+      ? ""
+      : count <= 10
+        ? "瀕臨滅絕 · 族群剩下 10 隻以內"
+        : w.food.length < count / 5
+          ? "食物不足 · 食物少於族群的五分之一"
+          : before && count >= before * 1.3
+            ? "族群快速成長 · 較前一日增加至少 30%"
+            : "";
+    const alert = get("population-alert");
+    const message = notice ? (side ? "B" : "A") + " 島 · " + notice : "";
+    if (alert.textContent !== message) {
+      alert.textContent = message;
+      alert.hidden = !message;
+    }
     get("legend").innerHTML =
       state.worlds.length > 1
         ? '● A 島　<span class="island-b">● B 島</span>'
         : "● A 島";
   }
+}
+function loadFailure(id: string, name: string) {
+  const loading = get(id + "Loading");
+  if (!loading || !dialog.open) return;
+  loading.textContent = name + "載入失敗，請確認網路。";
+  const retry = document.createElement("button");
+  retry.textContent = "重試" + name;
+  retry.className = "primary";
+  retry.onclick = () => get(id).click();
+  loading.after(retry);
+  retry.focus();
 }
 get("society").onclick = async () => {
   modal('<p id="societyLoading" role="status">載入群體實驗…</p>');
@@ -602,8 +694,7 @@ get("society").onclick = async () => {
     const dispose = society(get("modal"), download);
     dialog.addEventListener("close", dispose, { once: true });
   } catch {
-    if (get("societyLoading"))
-      get("societyLoading").textContent = "群體實驗載入失敗，請關閉後重試。";
+    loadFailure("society", "群體實驗");
   }
 };
 get("studio").onclick = async () => {
@@ -614,8 +705,7 @@ get("studio").onclick = async () => {
     const dispose = studio(get("modal"), download);
     dialog.addEventListener("close", dispose, { once: true });
   } catch {
-    if (get("studioLoading"))
-      get("studioLoading").textContent = "研究室載入失敗，請關閉後重試。";
+    loadFailure("studio", "研究室");
   }
 };
 get("insights").onclick = () => send("insights");
@@ -949,7 +1039,8 @@ worker.onmessage = ({ data }) => {
 };
 worker.onerror = () => {
   get("history").removeAttribute("disabled");
-  tip("模擬載入失敗，請重新整理。");
+  get("worker-recovery").hidden = false;
+  get("reload-world").onclick = () => location.reload();
 };
 function zoom(factor: number) {
   view.z = clamp(view.z * factor, 1, 7);
@@ -1087,6 +1178,14 @@ get("inspect").onclick = (e) => {
     following = !following;
     if (following) view.z = Math.max(view.z, 2.5);
   }
+  if (el.id === "track-child") {
+    const child = world().animals.findLast((b) => b.parent === selected);
+    if (!child) return tip("目前沒有存活的直系子代。");
+    focus(child.id);
+    following = true;
+    view.z = Math.max(view.z, 2.5);
+    tip("正在跟隨子代 #" + child.id);
+  }
   if (el.id === "lineage") family = family ? 0 : (lastSeen?.family ?? 0);
   render();
 };
@@ -1122,20 +1221,45 @@ get("ending-close").onclick = () => {
 get("step").onclick = () => send("step");
 get("challenge-menu").onclick = () => {
   modal(`<h2>生存挑戰</h2>
-    <p>讓族群活到第 100 天。每個情境的地形與降雨固定，可以補食五次。</p>
-    <p>開始前的進度可從「歷史」切回。回溯或載入存檔會回到自由模擬。</p>
+    <p>存活 100 天即成功。天數最多 60 分，每 5 隻存活加 1 分（最多 30 分），剩餘補食比例最多 10 分。成功達 90 分為 S、75 分為 A，其餘成功為 B，未完成為 C。</p>
+    <label>難度 <select id="difficulty"><option value="easy">簡單 · 8 次補食</option><option selected value="normal">普通 · 5 次補食</option><option value="hard">困難 · 3 次補食</option></select></label>
+    <p>最佳分數依情境和難度存在本機。回溯或載入存檔會回到自由模擬。</p>
     <button type="button" data-challenge="drought">長期乾旱 · 綠洲</button>
-    <button type="button" data-challenge="scarcity">食物短缺 · 停止再生</button>`);
+    <button type="button" data-challenge="scarcity">食物短缺 · 停止再生</button>
+    <button type="button" data-challenge="depletion">資源枯竭 · 草原大範圍枯萎，停止再生</button>
+    <button type="button" data-challenge="extreme">極端氣候 · 季節災害與開局十天乾旱</button>
+    <p id="best-scores"></p>`);
+  const difficulty = get("difficulty") as HTMLSelectElement;
+  const showBest = () => {
+    get("best-scores").textContent =
+      "個人最佳 ｜ " +
+      (Object.keys(challenges) as Challenge[])
+        .map((id) => {
+          const n = bestScore(id, difficulty.value as Difficulty);
+          return (
+            challenges[id].title +
+            " " +
+            (n === undefined ? "不可用" : n === null ? "尚無紀錄" : n + " 分")
+          );
+        })
+        .join(" · ");
+  };
+  difficulty.onchange = showBest;
+  showBest();
   buttons("button[data-challenge]").forEach((button) => {
     button.onclick = () => {
       dialog.close();
-      send("challenge", { id: button.dataset.challenge });
+      send("challenge", {
+        id: button.dataset.challenge,
+        level: difficulty.value,
+      });
     };
   });
 };
 get("challenge-advance").onclick = () => send("challengeAdvance");
 get("challenge-retry").onclick = () => {
-  if (state.challenge) send("challenge", { id: state.challenge.id });
+  if (state.challenge)
+    send("challenge", { id: state.challenge.id, level: state.challenge.level });
 };
 get("challenge-leave").onclick = () => send("leaveChallenge");
 input("atmosphere").onchange = paint;
@@ -1313,7 +1437,7 @@ get("pick-tour").onclick = () => {
 };
 get("help").onclick = () =>
   modal(
-    "<h2>觀察你的第一座島</h2><p>點擊生物查看能量，白圈是感知範圍。金色小果實提供 18 能量。拖曳移動，滾輪縮放。手機用雙指縮放，放大後單指可移動地圖。</p><p>分岔時若 A 島正常降雨，B 島改為乾旱。若 A 島已乾旱或停止再生，B 島恢復正常。點一座島切換觀察，補食與枯萎工具可改變局部資源。</p><p>時間軸可回到過去，原進度保留在歷史。切到其他分頁會暫停，回來後接著播放。離開網頁前請下載存檔。</p><p>空白鍵 暫停／播放　. 單步　F 跟隨　← → 選擇生物</p>",
+    "<h2>觀察你的第一座島</h2><p>點擊生物查看能量，白圈是感知範圍。金色小果實提供 18 能量。拖曳移動，滾輪縮放。手機用雙指縮放，放大後單指可移動地圖。</p><p>分岔時若 A 島正常降雨，B 島改為乾旱。若 A 島已乾旱或停止再生，B 島恢復正常。點一座島切換觀察，補食與枯萎工具可改變局部資源。</p><p>時間軸可回到過去，原進度保留在歷史。切到其他分頁會暫停，回來後接著播放。離開網頁前請下載存檔。</p><p>生存挑戰可選難度，每十天展開回顧。觀察板能跟隨存活子代。勾選晝夜效果可看海浪與季節色彩，開啟熱力圖時會隱藏天氣。</p><p>空白鍵 暫停／播放　. 單步　F 跟隨　← → 選擇生物</p>",
   );
 get("save").onclick = () => send("save");
 get("load").onclick = () => input("file").click();

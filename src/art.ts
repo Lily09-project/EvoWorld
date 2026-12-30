@@ -217,7 +217,12 @@ function miniature(c: Pen, a: Animal, size: number, time: number) {
 }
 import { paintHabitat } from "./habitat.ts";
 import { drawHeat } from "./heatmap.ts";
-import { paintTrail, paintWeather, type Atmosphere } from "./atmosphere.ts";
+import {
+  shoreline,
+  paintTrail,
+  paintWeather,
+  type Atmosphere,
+} from "./atmosphere.ts";
 export function draw(
   canvas: HTMLCanvasElement,
   world: Frame,
@@ -267,11 +272,13 @@ export function draw(
     return;
   }
   if (atmosphere) {
+    if (!world.env) shoreline(c, atmosphere.motion ? time / 50 : 0);
     paintWeather(
       c,
       atmosphere.motion ? time / 50 : world.tick,
       world.env?.rain ?? world.rain,
       atmosphere.motion,
+      world.env?.season,
     );
     paintTrail(c, atmosphere.trail, scale);
   }

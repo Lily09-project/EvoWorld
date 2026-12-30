@@ -6,11 +6,18 @@ import { frame, fresh, validate } from "../src/session.ts";
 import { Archive } from "../src/archive.ts";
 import { density } from "../src/heatmap.ts";
 import {
+  grade,
   challengeEnd,
   challengeLog,
   challengeResult,
 } from "../src/challenge.ts";
 
+assert.deepEqual(grade(challengeEnd, 150, 3, "hard"), {
+  score: 100,
+  rank: "S",
+});
+assert.equal(grade(0, 0, 8, "easy").rank, "C");
+for (const id of ["extreme", "depletion"]) validate(challengeLog(id));
 assert.equal(challengeResult(challengeEnd, 1, false), "挑戰成功");
 assert.equal(challengeResult(challengeEnd, 0, false), "族群滅絕");
 assert.equal(
@@ -120,6 +127,9 @@ try {
     await status.filter({ hasText: /長期乾旱.*剩餘補食 5 次/ }).waitFor();
     const change = page.locator("#challenge-change");
     const food = page.locator("#challenge-food");
+    const review = page.locator("#challenge-review");
+    const records = review.locator("li");
+    assert(await review.isHidden());
     assert.equal(await change.innerText(), "族群與開局相同");
     assert.equal(await food.innerText(), "●●●●●");
     await page.locator("#challenge-advance").click();
@@ -127,6 +137,13 @@ try {
     const delta =
       Number(await page.locator("#stats strong").first().innerText()) -
       challengeLog("drought").config.count;
+    await review.locator("summary").click();
+    assert.equal(await records.count(), 1);
+    const count = challengeLog("drought").config.count + delta;
+    assert.equal(
+      await records.first().innerText(),
+      `第 10 天 · ${count} 隻（${delta > 0 ? "+" + delta : delta || "持平"}）`,
+    );
     assert.equal(
       await change.innerText(),
       delta
@@ -149,6 +166,9 @@ try {
       }
       assert.match(await status.innerText(), /100\.0／100.*挑戰成功/);
       assert(await page.locator("#challenge-advance").isDisabled());
+      assert.match(await page.innerText("#challenge-score"), /級.*同難度最佳/);
+      assert.equal(await records.count(), 10);
+      assert.match(await records.last().innerText(), /第 100 天/);
     }
     assert.equal(
       await page.locator("#challenge-progress").evaluate((el) => el.value),
@@ -162,6 +182,8 @@ try {
       await page.locator("#challenge-progress").evaluate((el) => el.value),
       0,
     );
+    assert(await review.isHidden());
+    assert.equal(await records.count(), 0);
     await page.locator("#challenge-leave").click();
     await status.waitFor({ state: "hidden" });
     await page.locator("#challenge-menu").click();
@@ -180,6 +202,22 @@ try {
         () => document.documentElement.scrollWidth <= innerWidth,
       ),
     );
+    for (const [id, level, n] of [
+      ["depletion", "easy", 8],
+      ["extreme", "hard", 3],
+    ]) {
+      await page.click("#challenge-menu");
+      if (width === 1280)
+        assert.match(await page.innerText("#best-scores"), /長期乾旱 \d+ 分/);
+      await page.selectOption("#difficulty", level);
+      await page.click('[data-challenge="' + id + '"]');
+      await status.filter({ hasText: "剩餘補食 " + n + " 次" }).waitFor();
+      await page.click("#challenge-advance");
+      await status.filter({ hasText: "10.0／100" }).waitFor();
+      await page.click("#challenge-retry");
+      await status.filter({ hasText: / · 0\.0／100/ }).waitFor();
+      assert.equal(await food.innerText(), "●".repeat(n));
+    }
     assert.deepEqual(errors, []);
     await page.close();
     console.log(

@@ -53,6 +53,14 @@
       </div>
     </header>
     <main>
+      <section id="worker-recovery" role="alert" hidden>
+        模擬載入失敗。重新整理可能遺失未儲存的進度。<button
+          id="reload-world"
+          class="primary"
+        >
+          重新整理
+        </button>
+      </section>
       <section class="top">
         <div>
           <div id="seed"></div>
@@ -136,6 +144,7 @@
           <p id="heatKey" hidden></p>
         </div>
       </div>
+      <div id="population-alert" role="status" hidden></div>
       <div class="layout">
         <div class="field">
           <div class="worlds">
@@ -243,6 +252,12 @@
         <button id="challenge-advance" type="button">前進 10 天</button>
         <button id="challenge-retry" type="button">重試同一情境</button>
         <button id="challenge-leave" type="button">回到自由模擬</button>
+        <div id="challenge-score" role="status" hidden></div>
+        <details id="challenge-review">
+          <summary>每十天回顧</summary>
+          <p>括號內為這十天的族群增減。</p>
+          <ol id="challenge-records"></ol>
+        </details>
       </section>
       <div id="guide" role="status" hidden></div>
       <section class="charts">
@@ -257,7 +272,7 @@
             </select>
             <span id="legend"></span>
           </h2>
-          <canvas id="chart"></canvas>
+          <canvas id="chart"></canvas><small id="range-summary"></small>
         </div>
         <div>
           <h2>性狀分布 <small>感知半徑 · 格</small></h2>

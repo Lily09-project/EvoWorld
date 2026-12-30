@@ -129,6 +129,31 @@
     letter-spacing: 0.15em;
     white-space: nowrap;
   }
+  #challenge-review {
+    flex-basis: 100%;
+    border-top: 1px solid var(--stroke);
+    padding-top: 6px;
+  }
+  #challenge-review summary {
+    cursor: pointer;
+    color: var(--ink);
+    font-weight: 600;
+    padding: 10px 0;
+  }
+  #challenge-records {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
+    gap: 6px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  #challenge-records li {
+    padding: 8px;
+    border-radius: 8px;
+    background: var(--wash);
+    font-variant-numeric: tabular-nums;
+  }
   #challenge-change {
     color: var(--ink);
     background: var(--soft);
@@ -399,5 +424,81 @@
         translate: 0 6px;
       }
     }
+  }
+}
+
+#challenge-score:not([hidden]) {
+  flex-basis: 100%;
+  background: var(--soft);
+  color: var(--ink);
+  padding: 12px;
+  border-radius: 12px;
+  font-weight: 700;
+}
+#modal button[data-challenge] {
+  width: 100%;
+  margin-block: 6px;
+  background: var(--wash);
+  justify-content: flex-start;
+  text-align: left;
+}
+#modal button[data-challenge]:hover {
+  box-shadow: inset 0 0 0 2px var(--ink);
+}
+#population-alert:not([hidden]) {
+  padding: 10px 14px;
+  margin-bottom: 10px;
+  border-inline-start: 4px solid #d79122;
+  background: var(--paper);
+  border-radius: 8px;
+}
+#track-child {
+  width: 100%;
+  color: var(--ink);
+  background: var(--soft);
+  margin-top: 8px;
+}
+#range-summary {
+  display: block;
+  margin-block: 8px;
+  line-height: 1.6;
+}
+@media (prefers-reduced-motion: no-preference) {
+  #population-alert:not([hidden]),
+  #challenge-score:not([hidden]) {
+    animation: unfold 0.18s ease-out;
+  }
+}
+#worker-recovery:not([hidden]),
+#studioLoading,
+#societyLoading {
+  background: var(--wash);
+  color: var(--ink);
+  padding: 16px;
+  border: 1px solid var(--stroke);
+  border-radius: 12px;
+}
+#challenge-panel :is(button, summary),
+#modal button[data-challenge],
+#track-child {
+  min-height: 44px;
+}
+#challenge-panel button:not(:disabled):hover {
+  box-shadow: inset 0 0 0 1px var(--ink);
+}
+#challenge-panel button:disabled {
+  cursor: default;
+  text-decoration: line-through;
+}
+#challenge-panel :focus-visible,
+#modal :focus-visible,
+#track-child:focus-visible {
+  outline: 3px solid var(--ink);
+  outline-offset: 2px;
+}
+@media (prefers-reduced-motion: reduce) {
+  #challenge-panel *,
+  #modal * {
+    transition: none;
   }
 }
