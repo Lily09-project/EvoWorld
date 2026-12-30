@@ -111,7 +111,7 @@ function hunter(c: Pen, a: Animal, color: string, bob: number) {
 export function creature(c: Pen, a: Animal, s: number, time: number) {
   const color = colors[a.family % colors.length];
   c.save();
-  c.scale(s, s);
+  c.scale(s * (1 + (a.threshold - 90) / 240), s * (1 + (a.speed - 8) / 65));
   const dir = Math.cos(a.angle) < 0 ? -1 : 1;
   c.scale(dir, 1);
   const bob = still ? 0 : Math.sin(time * 0.016 + a.id);
@@ -200,7 +200,14 @@ function picture(a: Animal, time: number) {
     pen.setTransform(dir, 0, 0, 1, x + 26, y + 26);
     creature(
       pen,
-      { ...a, angle: 0, id: 0, speed: 8, sight: Math.round(a.sight) },
+      {
+        ...a,
+        angle: 0,
+        id: 0,
+        speed: 8,
+        threshold: 90,
+        sight: Math.round(a.sight),
+      },
       12,
       Math.asin(phase / steps - 1) / 0.016,
     );
@@ -281,6 +288,17 @@ export function draw(
       world.env?.season,
     );
     paintTrail(c, atmosphere.trail, scale);
+    c.save();
+    for (const cue of atmosphere.cues ?? []) {
+      const elapsed = world.tick - cue.tick;
+      if (elapsed >= 18) continue;
+      const t = atmosphere.motion ? elapsed / 18 : 0.35;
+      c.globalAlpha = 1 - t;
+      c.fillStyle = cue.kind === "meal" ? "#baff77" : "#fff4ea";
+      c.font = "bold 3px sans-serif";
+      c.fillText(cue.kind === "meal" ? "+" : "◇", cue.x - 1, cue.y - 1 - 3 * t);
+    }
+    c.restore();
   }
   const halfWidth = width / scale / 2 + 3,
     halfHeight = height / scale / 2 + 3;

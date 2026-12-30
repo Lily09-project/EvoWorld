@@ -2,6 +2,7 @@ import { DAY, H, W, coast, random } from "./engine.ts";
 
 export type TrailPoint = { x: number; y: number };
 export type Atmosphere = {
+  cues?: { x: number; y: number; tick: number; kind: string }[];
   motion: boolean;
   trail: TrailPoint[];
 };
@@ -47,6 +48,15 @@ export function paintWeather(
 ) {
   const daylight = (1 - Math.cos((tick / DAY) * 2 * Math.PI)) / 2;
   c.fillStyle = `rgba(20, 29, 77, ${daylight * 0.3})`;
+  c.fillRect(0, 0, W, H);
+  const twilight = Math.sin((tick / DAY) * 2 * Math.PI);
+  const glow = c.createLinearGradient(0, 0, W, H);
+  glow.addColorStop(
+    twilight > 0 ? 0 : 1,
+    "rgba(255,155,69," + Math.abs(twilight) * 0.34 + ")",
+  );
+  glow.addColorStop(0.5, "transparent");
+  c.fillStyle = glow;
   c.fillRect(0, 0, W, H);
   const tint =
     season === "冬"

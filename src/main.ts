@@ -55,6 +55,7 @@ import { pinch, whole, type Grip, type Point } from "./gestures.ts";
 import { density, type HeatMode } from "./heatmap.ts";
 import { showTimeline } from "./timeline.ts";
 import {
+  todaySeed,
   challenges,
   levels,
   grade,
@@ -114,6 +115,7 @@ createIcons({
 });
 type State = {
   challenge: {
+    daily?: number;
     id: Challenge;
     level: Difficulty;
     remaining: number;
@@ -219,6 +221,13 @@ const schedule = frameScheduler(
 );
 reduced.addEventListener("change", schedule);
 document.addEventListener("visibilitychange", schedule);
+import { Activity, Journal, populationTotals } from "./journal.ts";
+const book = new Journal();
+const activity = [new Activity(), new Activity()];
+type Cue = { x: number; y: number; tick: number; kind: string };
+const cues: Cue[][] = [[], []];
+const identity = (id: number) =>
+  JSON.stringify([state.config, side, side ? state.fork : null, id]);
 let heatState: State | undefined;
 let heatMode = "off";
 let heatLayers: { bins: Uint32Array; max: number }[] = [];
@@ -236,12 +245,15 @@ function paint() {
     heatLayers = [];
     if (mode !== "off") {
       const layers = state.worlds.map((w, i) =>
-        density(w, dead[i], mode as HeatMode),
+        mode === "activity"
+          ? activity[i].total
+          : density(w, dead[i], mode as HeatMode),
       );
       const max = Math.max(...layers.map((bins) => Math.max(...bins)));
       heatLayers = layers.map((bins) => ({ bins, max }));
       const text = max
-        ? "每格計數 · 無色 0，紅色 " +
+        ? (mode === "activity" ? "近一天畫面取樣累計 · " : "") +
+          "每格計數 · 無色 0，紅色 " +
           max +
           (layers.length > 1 ? " · 兩島同尺度" : "")
         : "這段時間沒有可顯示的點位。";
@@ -295,6 +307,7 @@ function paint() {
       showAtmosphere
         ? {
             motion: !reduced.matches,
+            cues: cues[i],
             trail: i === side ? (trail?.points ?? []) : [],
           }
         : undefined,
@@ -363,7 +376,7 @@ function inspector() {
   const portrait =
     '<div class="portrait"><canvas id="animal" width="170" height="150"></canvas><div><h2>生物 #' +
     a.id +
-    "</h2><small>第 " +
+    "<span id=nickname></span></h2><small>第 " +
     a.generation +
     " 代　·　" +
     (!current
@@ -427,6 +440,7 @@ function inspector() {
     });
     box.querySelector("meter")!.value = a.energy;
   }
+  get("nickname").textContent = " " + (book.data.names[identity(a.id)] ?? "");
   const c = canvas("animal").getContext("2d")!;
   c.clearRect(0, 0, 170, 150);
   c.save();
@@ -483,6 +497,7 @@ function updateChallengeReview() {
     }),
   );
 }
+let logged = false;
 function render() {
   if (!state) return;
   const challenge = state.challenge;
@@ -503,11 +518,25 @@ function render() {
         challenge.remaining,
         challenge.level,
       );
-      const best = bestScore(challenge.id, challenge.level, score);
-      summary.textContent = `本輪 ${rank} 級 · ${score} 分 ｜ 存活 ${n} 隻 · 用掉 ${feedLimit - challenge.remaining} 次補食 ｜ ${best === undefined ? "無法儲存紀錄" : "同難度最佳 " + best + " 分"}`;
+      const best = challenge.daily
+        ? null
+        : bestScore(challenge.id, challenge.level, score);
+      if (!logged) {
+        book.finish(
+          challenge.daily
+            ? "每日 " + challenge.daily
+            : challenges[challenge.id].title,
+          levels[challenge.level].title,
+          score,
+          rank,
+        );
+        logged = true;
+      }
+      summary.textContent = `本輪 ${rank} 級 · ${score} 分 ｜ 存活 ${n} 隻 · 用掉 ${feedLimit - challenge.remaining} 次補食 ｜ ${challenge.daily ? "每日挑戰" : best === undefined ? "無法儲存紀錄" : "同難度最佳 " + best + " 分"}`;
     }
     updateChallengeReview();
     get("challenge-status").textContent =
+      (challenge.daily ? "每日 " + challenge.daily + " · " : "") +
       challenges[challenge.id].title +
       " · " +
       (state.tick / DAY).toFixed(1) +
@@ -919,12 +948,50 @@ worker.onmessage = ({ data }) => {
     replaying = true;
     return;
   }
+  const priorEnergy = state?.worlds.map((w) =>
+    input("atmosphere").checked
+      ? w.animals.find((a) => a.id === selected)?.energy
+      : undefined,
+  );
   data.worlds = data.worlds.map(
     (w: (Frame | Packed) & { dead: Animal[] }, i: number) => {
       if ("moved" in w)
         return { ...w, ...unpack(w, state.worlds[i], members[i], w.dead) };
       members[i] = new Map(w.animals.map((a) => [a.id, a]));
       return w;
+    },
+  );
+  data.worlds.forEach(
+    (w: Frame & { reset: boolean; dead: Animal[] }, i: number) => {
+      const prev = state?.worlds[i];
+      if (w.reset || !prev || prev.tick > w.tick) {
+        activity[i] = new Activity();
+        cues[i] = [];
+      } else if (input("atmosphere").checked && prev.tick < w.tick) {
+        cues[i] = cues[i].filter((c) => w.tick - c.tick < 18);
+        for (const a of w.dead.slice(-20))
+          cues[i].push({ x: a.x, y: a.y, tick: w.tick, kind: "death" });
+        const a = w.animals.find((a) => a.id === selected);
+        const before = priorEnergy?.[i];
+        if (a && before !== undefined && a.energy > before + 1)
+          cues[i].push({ x: a.x, y: a.y, tick: w.tick, kind: "meal" });
+      }
+      activity[i].sample(w);
+      if (
+        w.reset ||
+        !prev ||
+        Math.floor(w.day) !== Math.floor(prev.day) ||
+        w.births !== prev.births
+      )
+        book.observe(
+          w,
+          data.config.seed,
+          populationTotals(
+            data.config.count,
+            w.animals.length,
+            (w.reset ? 0 : dead[i].length) + w.dead.length,
+          ).births,
+        );
     },
   );
   dead = data.worlds.map((w: { dead: Animal[]; reset: boolean }, i: number) => {
@@ -988,6 +1055,12 @@ worker.onmessage = ({ data }) => {
     received - lastPanel < 100 &&
     tab !== "family" &&
     !tour;
+  if (
+    !data.challenge ||
+    data.challenge.result === "進行中" ||
+    data.worlds[0].reset
+  )
+    logged = false;
   state = data;
   stage.inert = false;
   if (data.environment) {
@@ -1219,7 +1292,98 @@ get("ending-close").onclick = () => {
   get("play").focus();
 };
 get("step").onclick = () => send("step");
+get("journal").onclick = () => {
+  const w = world(),
+    id = selected,
+    k = identity(id);
+  modal(`<section class="journal"><h2>探索手冊</h2>
+  <label>生物 #${id} 暱稱 <input id="alias" maxlength="16"></label>
+  <button id="rename">儲存暱稱</button><p id="saved-note" role="status"></p>
+  <h3>成就徽章</h3><div id="badges"></div>
+  <h3>性狀圖鑑 · 首次觀察</h3><div id="species"></div>
+  <h3>世界紀念冊 · ${side ? "B" : "A"} 島</h3><div id="memories"></div>
+  <h3>挑戰歷史 · 最近 30 輪</h3><div id="runs"></div></section>`);
+  const alias = input("alias");
+  alias.value = book.data.names[k] ?? "";
+  alias.disabled = !id;
+  (get("rename") as HTMLButtonElement).disabled = !id;
+  get("saved-note").textContent = book.saved
+    ? "保存在這台裝置，清空暱稱可移除。"
+    : "無法儲存，僅在本次分頁有效。";
+  get("rename").onclick = () => {
+    if (alias.value.trim()) book.data.names[k] = alias.value.trim();
+    else delete book.data.names[k];
+    book.save();
+    inspector();
+    get("saved-note").textContent = book.saved
+      ? "已更新 #" + id + " 的暱稱"
+      : "僅在本次分頁有效";
+  };
+  const row = (target: string, text: string) => {
+    const p = document.createElement("p");
+    p.textContent = text;
+    get(target).append(p);
+    return p;
+  };
+  for (const title of ["百日守望", "繁衍五十", "五代同源"]) {
+    const earned = book.data.items[title];
+    row(
+      "badges",
+      (earned ? "◆ " : "◇ ") + title + (earned ? " · 已解鎖" : ""),
+    ).classList.toggle("earned", !!earned);
+  }
+  for (const [tag, info] of Object.entries(book.data.items))
+    if (info !== "已解鎖") row("species", tag + " ｜ " + info);
+  const totals = populationTotals(
+    state.config.count,
+    w.animals.length,
+    dead[side].length,
+  );
+  const peak = w.history.reduce(
+    (a, b) => (a.count > b.count ? a : b),
+    w.history[0],
+  );
+  row(
+    "memories",
+    "第 " +
+      Math.floor(w.day) +
+      " 天 · 累計出生 " +
+      totals.births +
+      "、死亡 " +
+      totals.deaths +
+      (peak
+        ? " · 近期日報高峰 " + peak.count + " 隻（第 " + peak.day + " 天）"
+        : ""),
+  );
+  for (const event of w.events) row("memories", event);
+  if (!book.data.runs.length)
+    row("runs", "完成一輪生存挑戰後會在這裡顯示成績。");
+  book.data.runs.forEach((r, i) => {
+    const prior = book.data.runs
+      .slice(i + 1)
+      .find((p) => p.title === r.title && p.level === r.level);
+    const delta = prior ? r.score - prior.score : 0;
+    const p = row(
+      "runs",
+      r.title +
+        " · " +
+        r.level +
+        " · " +
+        r.rank +
+        " 級 " +
+        r.score +
+        " 分" +
+        (prior ? "（同組 " + (delta > 0 ? "+" : "") + delta + "）" : ""),
+    );
+    const bar = document.createElement("meter");
+    bar.max = 100;
+    bar.value = r.score;
+    bar.setAttribute("aria-label", "挑戰分數");
+    p.append(bar);
+  });
+};
 get("challenge-menu").onclick = () => {
+  const daily = todaySeed();
   modal(`<h2>生存挑戰</h2>
     <p>存活 100 天即成功。天數最多 60 分，每 5 隻存活加 1 分（最多 30 分），剩餘補食比例最多 10 分。成功達 90 分為 S、75 分為 A，其餘成功為 B，未完成為 C。</p>
     <label>難度 <select id="difficulty"><option value="easy">簡單 · 8 次補食</option><option selected value="normal">普通 · 5 次補食</option><option value="hard">困難 · 3 次補食</option></select></label>
@@ -1228,8 +1392,14 @@ get("challenge-menu").onclick = () => {
     <button type="button" data-challenge="scarcity">食物短缺 · 停止再生</button>
     <button type="button" data-challenge="depletion">資源枯竭 · 草原大範圍枯萎，停止再生</button>
     <button type="button" data-challenge="extreme">極端氣候 · 季節災害與開局十天乾旱</button>
+    <button id="daily-run">每日挑戰 · ${daily}（UTC）</button>
+    <p>極端氣候加上第 5 天野火、12 天後寒流與 20 天後疫病。每天同一種子，成績另記於探索手冊。</p>
     <p id="best-scores"></p>`);
   const difficulty = get("difficulty") as HTMLSelectElement;
+  get("daily-run").onclick = () => {
+    dialog.close();
+    send("challenge", { id: "extreme", level: difficulty.value, daily });
+  };
   const showBest = () => {
     get("best-scores").textContent =
       "個人最佳 ｜ " +
@@ -1259,7 +1429,11 @@ get("challenge-menu").onclick = () => {
 get("challenge-advance").onclick = () => send("challengeAdvance");
 get("challenge-retry").onclick = () => {
   if (state.challenge)
-    send("challenge", { id: state.challenge.id, level: state.challenge.level });
+    send("challenge", {
+      id: state.challenge.id,
+      level: state.challenge.level,
+      daily: state.challenge.daily,
+    });
 };
 get("challenge-leave").onclick = () => send("leaveChallenge");
 input("atmosphere").onchange = paint;

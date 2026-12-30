@@ -502,3 +502,40 @@
     transition: none;
   }
 }
+
+.journal {
+  max-width: 42rem;
+  overflow-wrap: anywhere;
+}
+.journal input,
+#nickname {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+.journal h3 {
+  margin: 1.35rem 0 0.45rem;
+}
+.journal p {
+  padding: 0.45rem 0.65rem;
+  margin: 0.3rem 0;
+  border-radius: 0.6rem;
+  background: color-mix(in srgb, currentColor 5%, transparent);
+}
+.journal meter {
+  display: block;
+  width: 100%;
+}
+#badges {
+  display: flex;
+  gap: 0.4rem;
+  flex-wrap: wrap;
+}
+#badges .earned,
+.kin-node.ancestor {
+  background: color-mix(in srgb, #35a886 15%, transparent);
+  border-inline-start: 3px solid #35a886;
+}
+.kin-node {
+  border-inline-start: 2px dotted
+    color-mix(in srgb, currentColor 28%, transparent);
+}

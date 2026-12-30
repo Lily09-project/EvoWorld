@@ -38,6 +38,7 @@ export type Config = {
   corridor?: boolean;
   migrate?: boolean;
   disasters?: boolean;
+  daily?: boolean;
   seed: number;
   count: number;
   mutation: number;
@@ -585,6 +586,13 @@ export function step(
     seed = w.config.seed;
   const t = w.env ? (w.studioCover ?? terrain(seed)) : undefined;
   if (w.env) disaster(w, (x, y) => fire(w, x, y));
+  const cold = w.config.daily && tick > 12 * DAY && tick <= 15 * DAY;
+  const illness = w.config.daily && tick > 20 * DAY && tick <= 24 * DAY;
+  if (w.config.daily) {
+    if (tick === 5 * DAY) fire(w, 35 + random(seed, tick, 0, 620) * 90, 45);
+    if (tick === 12 * DAY + 1) event(w, "寒流 · 全體代謝增加 3 天");
+    if (tick === 20 * DAY + 1) event(w, "疫病 · 部分個體代謝增加 4 天");
+  }
   const pool = supply(w.config),
     previousPlants = w.food.size;
   for (let n = w.config.crowd ? CROWD.supply : 1; n--; ) {
@@ -647,7 +655,15 @@ export function step(
         (random(seed, tick, a.id, 5) - 0.5);
       a.target = -1;
     }
-    const basal = w.env ? 3 + 0.035 * Math.abs(w.env.temperature - 20) : 3;
+    const basal = w.env
+      ? 3 +
+        (cold
+          ? 2
+          : illness && random(seed, 20 * DAY, a.id, 621) < 0.3
+            ? 3
+            : 0) +
+        0.035 * Math.abs(w.env.temperature - 20)
+      : 3;
     const factor = t ? movement[t[index(a.x, a.y)]] : 1;
     const burn = t
       ? (basal +
