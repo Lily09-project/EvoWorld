@@ -1,3 +1,4 @@
+import { card, legends, compareRun, plot } from "./records.ts";
 import { showBrain } from "./brain.ts";
 import { openEnvironment, updateWeather } from "./seasons.ts";
 import { Archive } from "./archive.ts";
@@ -56,6 +57,8 @@ import { density, type HeatMode } from "./heatmap.ts";
 import { showTimeline } from "./timeline.ts";
 import {
   todaySeed,
+  surprise,
+  type Goal,
   challenges,
   levels,
   grade,
@@ -115,6 +118,7 @@ createIcons({
 });
 type State = {
   challenge: {
+    goal: Goal;
     daily?: number;
     id: Challenge;
     level: Difficulty;
@@ -264,7 +268,7 @@ function paint() {
     view.x = current.x;
     view.y = current.y;
   }
-  const showAtmosphere = input("atmosphere").checked;
+  const showAtmosphere = input("atmosphere").checked || !!film;
   const tracked =
     showAtmosphere && !reduced.matches
       ? world().animals.find((a) => a.id === selected)
@@ -303,11 +307,12 @@ function paint() {
               : 0),
       state.config.seed,
       input("fieldMode").value,
-      heatLayers[i],
+      film ? undefined : heatLayers[i],
       showAtmosphere
         ? {
             motion: !reduced.matches,
             cues: cues[i],
+            cold: state.config.daily && w.day > 12 && w.day <= 15,
             trail: i === side ? (trail?.points ?? []) : [],
           }
         : undefined,
@@ -507,6 +512,7 @@ function render() {
   if (review.hidden && review.open) review.open = false;
   const summary = get("challenge-score");
   summary.hidden = !challenge || challenge.result === "進行中";
+  get("record-view").hidden = summary.hidden;
   if (challenge) {
     const feedLimit = levels[challenge.level].feeds;
     if (summary.hidden) summary.textContent = "";
@@ -517,22 +523,51 @@ function render() {
         n,
         challenge.remaining,
         challenge.level,
+        challenge.goal.days * DAY,
+        challenge.result === "挑戰成功",
       );
-      const best = challenge.daily
-        ? null
-        : bestScore(challenge.id, challenge.level, score);
+      const best =
+        challenge.daily || challenge.id === "custom"
+          ? null
+          : bestScore(challenge.id, challenge.level, score);
       if (!logged) {
         book.finish(
           challenge.daily
             ? "每日 " + challenge.daily
-            : challenges[challenge.id].title,
+            : challenge.id === "custom"
+              ? customTitle(challenge.goal)
+              : challenges[challenge.id].title,
           levels[challenge.level].title,
           score,
           rank,
         );
+        const island = state.worlds[0];
+        const values = island.history.map((h) => h.count);
+        if (island.tick % DAY) values.push(island.animals.length);
+        const key = [
+          challenge.id,
+          challenge.level,
+          state.config.seed,
+          challenge.goal.days,
+          challenge.goal.minimum,
+          challenge.goal.food,
+        ].join(".");
+        plot(canvas("run-plot"), values, compareRun(key, values, score));
+        if (
+          rank === "S" ||
+          (challenge.remaining === feedLimit && challenge.result === "挑戰成功")
+        ) {
+          if (rank === "S") book.data.items["完美適應"] = "已解鎖";
+          if (
+            challenge.remaining === feedLimit &&
+            challenge.result === "挑戰成功"
+          )
+            book.data.items["自給自足"] = "已解鎖";
+          book.save();
+        }
         logged = true;
       }
-      summary.textContent = `本輪 ${rank} 級 · ${score} 分 ｜ 存活 ${n} 隻 · 用掉 ${feedLimit - challenge.remaining} 次補食 ｜ ${challenge.daily ? "每日挑戰" : best === undefined ? "無法儲存紀錄" : "同難度最佳 " + best + " 分"}`;
+      summary.textContent = `本輪 ${rank} 級 · ${score} 分 ｜ 存活 ${n} 隻 · 用掉 ${feedLimit - challenge.remaining} 次補食 ｜ ${challenge.daily ? "每日挑戰" : challenge.id === "custom" ? customTitle(challenge.goal) : best === undefined ? "無法儲存紀錄" : "同難度最佳 " + best + " 分"}`;
     }
     updateChallengeReview();
     get("challenge-status").textContent =
@@ -540,7 +575,9 @@ function render() {
       challenges[challenge.id].title +
       " · " +
       (state.tick / DAY).toFixed(1) +
-      "／100 天 · 剩餘補食 " +
+      "／" +
+      challenge.goal.days +
+      " 天 · 剩餘補食 " +
       challenge.remaining +
       " 次 · " +
       challenge.result +
@@ -555,6 +592,9 @@ function render() {
       "○".repeat(feedLimit - challenge.remaining);
     (get("challenge-advance") as HTMLButtonElement).disabled =
       challenge.result !== "進行中";
+    (get("challenge-progress") as HTMLProgressElement).max =
+      challenge.goal.days;
+    get("mission").textContent = mission(challenge.id, challenge.goal);
     (get("challenge-progress") as HTMLProgressElement).value = state.tick / DAY;
   }
   if (!state.worlds[side]) side = 0;
@@ -725,6 +765,14 @@ get("society").onclick = async () => {
   } catch {
     loadFailure("society", "群體實驗");
   }
+};
+get("wild").onclick = async () => {
+  modal('<p id="wildLoading" role="status">準備遠征…</p>');
+  try {
+    const { mountWild } = await import("./wildView.ts");
+    if (!dialog.open || !get("wildLoading")) return;
+    dialog.addEventListener("close", mountWild(get("modal")), {once:true});
+  } catch { loadFailure("wild","野境遠征"); }
 };
 get("studio").onclick = async () => {
   modal('<p id="studioLoading" role="status">載入研究室…</p>');
@@ -1102,6 +1150,7 @@ worker.onmessage = ({ data }) => {
     modal("");
     openInsights(data, dead, get("modal"));
   }
+  if (film) direct();
   schedule();
   if (skip) {
     current = world().animals.find((a) => a.id === selected);
@@ -1292,6 +1341,103 @@ get("ending-close").onclick = () => {
   get("play").focus();
 };
 get("step").onclick = () => send("step");
+let film:
+  | {
+      view: typeof view;
+      id: number;
+      follow: boolean;
+      family: number;
+      tab: string;
+      speed: number;
+      last: number;
+      event: string;
+    }
+  | undefined;
+function direct() {
+  if (!film) return;
+  const w = world(),
+    event = w.events[0] ?? "";
+  const fire = w.env?.latestFire;
+  if (fire && w.tick - fire.tick < DAY && !reduced.matches) {
+    following = false;
+    Object.assign(view, { x: fire.x, y: fire.y, z: 2 });
+    get("caption-film").textContent =
+      "野火 · 第 " +
+      (fire.tick / DAY).toFixed(1) +
+      " 天 ｜ 損失 " +
+      fire.lost +
+      " 株";
+    film.last = -2 * DAY;
+    return;
+  }
+  const feature = w.animals.find((a) => a.id === selected);
+  if (
+    !feature ||
+    w.tick - film.last >= DAY * 2 ||
+    (event !== film.event && w.tick - film.last > DAY / 2)
+  ) {
+    const star =
+      w.animals.findLast((a) => a.born > w.tick - DAY) ??
+      w.animals.find((a) => a.species === "hunter") ??
+      w.animals[0];
+    if (star) {
+      focus(star.id);
+      following = !reduced.matches;
+      if (reduced.matches) fit();
+      else view.z = 2.5;
+      film.last = w.tick;
+    }
+  }
+  film.event = event;
+  get("caption-film").textContent =
+    "第 " + Math.floor(w.day) + " 天 · #" + selected + " ｜ " + event;
+}
+get("cinema").onclick = () => {
+  if (film) return;
+  film = {
+    view: { ...view },
+    id: selected,
+    follow: following,
+    family,
+    tab,
+    speed: state.speed,
+    last: -2 * DAY,
+    event: "",
+  };
+  document.body.classList.add("cinema");
+  direct();
+  get("exit-film").focus();
+  send("speed", { value: state.speed || 1 });
+  paint();
+};
+get("exit-film").onclick = () => {
+  if (!film) return;
+  document.body.classList.remove("cinema");
+  Object.assign(view, film.view);
+  focus(film.id);
+  following = film.follow;
+  family = film.family;
+  tab = film.tab;
+  send("speed", { value: film.speed });
+  film = undefined;
+  get("cinema").focus();
+  render();
+  paint();
+};
+document.addEventListener(
+  "keydown",
+  (e) => {
+    if (film) {
+      if (e.key === "Tab") {
+        e.preventDefault();
+        get("exit-film").focus();
+      }
+      if (e.key === "Escape") get("exit-film").click();
+      e.stopImmediatePropagation();
+    }
+  },
+  true,
+);
 get("journal").onclick = () => {
   const w = world(),
     id = selected,
@@ -1300,7 +1446,7 @@ get("journal").onclick = () => {
   <label>生物 #${id} 暱稱 <input id="alias" maxlength="16"></label>
   <button id="rename">儲存暱稱</button><p id="saved-note" role="status"></p>
   <h3>成就徽章</h3><div id="badges"></div>
-  <h3>性狀圖鑑 · 首次觀察</h3><div id="species"></div>
+  <h3>生物傳奇 · 本島</h3><div id="legends"></div><h3>性狀圖鑑 · 首次觀察</h3><div id="species"></div>
   <h3>世界紀念冊 · ${side ? "B" : "A"} 島</h3><div id="memories"></div>
   <h3>挑戰歷史 · 最近 30 輪</h3><div id="runs"></div></section>`);
   const alias = input("alias");
@@ -1332,6 +1478,27 @@ get("journal").onclick = () => {
       (earned ? "◆ " : "◇ ") + title + (earned ? " · 已解鎖" : ""),
     ).classList.toggle("earned", !!earned);
   }
+  const population = all(side);
+  for (const line of legends(population, w.tick)) row("legends", line);
+  const progress = [
+    Math.floor(w.day),
+    population.length - state.config.count,
+    population.reduce((n, a) => Math.max(a.generation, n), 0),
+  ];
+  get("badges")
+    .querySelectorAll("p")
+    .forEach((p, i) => {
+      const max = [100, 50, 5][i];
+      if (!p.classList.contains("earned"))
+        p.append(" " + Math.min(progress[i], max) + "/" + max);
+    });
+  for (const badge of ["完美適應", "自給自足"])
+    row(
+      "badges",
+      book.data.items[badge]
+        ? "◆ " + badge + " · 已解鎖"
+        : "◇ 隱藏成就 · " + (badge === "完美適應" ? "取得 S 級" : "不補食通關"),
+    ).classList.toggle("earned", !!book.data.items[badge]);
   for (const [tag, info] of Object.entries(book.data.items))
     if (info !== "已解鎖") row("species", tag + " ｜ " + info);
   const totals = populationTotals(
@@ -1382,10 +1549,21 @@ get("journal").onclick = () => {
     p.append(bar);
   });
 };
+const customTitle = (g: Goal) =>
+  "自訂 " + g.days + " 天 · 至少 " + g.minimum + " 隻與 " + g.food + " 株";
+function mission(id: Challenge, g: Goal) {
+  if (id === "balance")
+    return "第 26～30 天每天維持 50～300 隻、至少 50 株食物";
+  if (id === "rescue")
+    return "從 36 隻起步，第 20 天達 125 隻，兩種生物都要存活";
+  return id === "custom" ? customTitle(g) : "";
+}
+get("surprise").onclick = () =>
+  reset(surprise(crypto.getRandomValues(new Uint32Array(1))[0] >>> 1));
 get("challenge-menu").onclick = () => {
   const daily = todaySeed();
   modal(`<h2>生存挑戰</h2>
-    <p>存活 100 天即成功。天數最多 60 分，每 5 隻存活加 1 分（最多 30 分），剩餘補食比例最多 10 分。成功達 90 分為 S、75 分為 A，其餘成功為 B，未完成為 C。</p>
+    <p>一般情境存活 100 天即成功。其他任務依下列目標結算。天數最多 60 分，每 5 隻存活加 1 分（最多 30 分），剩餘補食比例最多 10 分。成功達 90 分為 S、75 分為 A，其餘成功為 B，未完成為 C。</p>
     <label>難度 <select id="difficulty"><option value="easy">簡單 · 8 次補食</option><option selected value="normal">普通 · 5 次補食</option><option value="hard">困難 · 3 次補食</option></select></label>
     <p>最佳分數依情境和難度存在本機。回溯或載入存檔會回到自由模擬。</p>
     <button type="button" data-challenge="drought">長期乾旱 · 綠洲</button>
@@ -1394,16 +1572,36 @@ get("challenge-menu").onclick = () => {
     <button type="button" data-challenge="extreme">極端氣候 · 季節災害與開局十天乾旱</button>
     <button id="daily-run">每日挑戰 · ${daily}（UTC）</button>
     <p>極端氣候加上第 5 天野火、12 天後寒流與 20 天後疫病。每天同一種子，成績另記於探索手冊。</p>
+    <details class="missions"><summary>進階任務與自訂挑戰</summary>
+    <button data-challenge="balance">生態平衡 · 最後五天維持 50～300 隻與至少 50 株食物（共 30 天）</button>
+    <button data-challenge="rescue">瀕危物種救援 · 20 天後從 36 隻增至至少 125 隻，保住兩種生物</button>
+    <form id="goals"><label>天數 <input required id="days" type="number" min="1" max="365" value="30"></label>
+    <label>期末至少幾隻 <input id="minimum" required type="number" min="1" max="500" value="50"></label>
+    <label>期末至少幾株 <input id="plants" required type="number" min="0" max="1000" value="20"></label>
+    <button type="submit">開始自訂挑戰</button></form></details>
     <p id="best-scores"></p>`);
   const difficulty = get("difficulty") as HTMLSelectElement;
   get("daily-run").onclick = () => {
     dialog.close();
     send("challenge", { id: "extreme", level: difficulty.value, daily });
   };
+  get("goals").onsubmit = (e) => {
+    e.preventDefault();
+    dialog.close();
+    send("challenge", {
+      id: "custom",
+      level: difficulty.value,
+      goal: {
+        days: input("days").valueAsNumber,
+        minimum: input("minimum").valueAsNumber,
+        food: input("plants").valueAsNumber,
+      },
+    });
+  };
   const showBest = () => {
     get("best-scores").textContent =
       "個人最佳 ｜ " +
-      (Object.keys(challenges) as Challenge[])
+      (Object.keys(challenges).filter((k) => k !== "custom") as Challenge[])
         .map((id) => {
           const n = bestScore(id, difficulty.value as Difficulty);
           return (
@@ -1426,6 +1624,15 @@ get("challenge-menu").onclick = () => {
     };
   });
 };
+get("share-run").onclick = () => {
+  paint();
+  card(
+    canvas("A"),
+    get("challenge-status").textContent!,
+    get("challenge-score").textContent!,
+    state.config.seed,
+  );
+};
 get("challenge-advance").onclick = () => send("challengeAdvance");
 get("challenge-retry").onclick = () => {
   if (state.challenge)
@@ -1433,6 +1640,7 @@ get("challenge-retry").onclick = () => {
       id: state.challenge.id,
       level: state.challenge.level,
       daily: state.challenge.daily,
+      goal: state.challenge.goal,
     });
 };
 get("challenge-leave").onclick = () => send("leaveChallenge");

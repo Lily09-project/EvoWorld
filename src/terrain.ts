@@ -44,7 +44,7 @@ export function clearPath(
   x: number,
   y: number,
 ) {
-  const t = terrain(w.config.seed);
+  const t = w.studioCover ?? terrain(w.config.seed);
   const pass = (i: number) =>
     movement[t[i]] > 0 && (t[i] !== 8 || w.env!.corridor);
   let u = Math.floor(a.x),

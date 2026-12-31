@@ -228,8 +228,13 @@ import {
   shoreline,
   paintTrail,
   paintWeather,
+  effects,
   type Atmosphere,
 } from "./atmosphere.ts";
+const growthFrames = new WeakMap<
+  HTMLCanvasElement,
+  { tick: number; seed: number; plants: Map<number, number> }
+>();
 export function draw(
   canvas: HTMLCanvasElement,
   world: Frame,
@@ -287,6 +292,13 @@ export function draw(
       atmosphere.motion,
       world.env?.season,
     );
+    effects(
+      c,
+      world.tick,
+      atmosphere,
+      world.env,
+      world.env?.rain ?? world.rain,
+    );
     paintTrail(c, atmosphere.trail, scale);
     c.save();
     for (const cue of atmosphere.cues ?? []) {
@@ -302,11 +314,42 @@ export function draw(
   }
   const halfWidth = width / scale / 2 + 3,
     halfHeight = height / scale / 2 + 3;
+  let plants = growthFrames.get(canvas);
+  if (!atmosphere?.motion) {
+    plants = undefined;
+    growthFrames.delete(canvas);
+  } else if (!plants || plants.tick > world.tick || plants.seed !== seed) {
+    plants = {
+      tick: world.tick,
+      seed,
+      plants: new Map(Array.from(world.food, (i) => [i, world.tick - 60])),
+    };
+    growthFrames.set(canvas, plants);
+  } else if (plants.tick !== world.tick) {
+    plants.tick = world.tick;
+    const present = new Set(world.food);
+    for (const i of plants.plants.keys())
+      if (!present.has(i)) plants.plants.delete(i);
+    for (const i of present)
+      if (!plants.plants.has(i)) plants.plants.set(i, world.tick);
+  }
   for (const i of world.food) {
     const x = (i % W) + 0.5,
       y = Math.floor(i / W) + 0.5;
-    if (Math.abs(x - v.x) <= halfWidth && Math.abs(y - v.y) <= halfHeight)
-      c.drawImage(fruit, x - 0.8, y - 0.8, 1.6, 1.6);
+    if (Math.abs(x - v.x) <= halfWidth && Math.abs(y - v.y) <= halfHeight) {
+      const age = plants
+        ? world.tick - (plants.plants.get(i) ?? world.tick)
+        : 60;
+      const dry = atmosphere && (world.env?.rain ?? world.rain) < 1 && age > 45;
+      const radius = Math.min(0.8, 0.25 + age * 0.018) * (dry ? 0.74 : 1);
+      c.drawImage(fruit, x - radius, y - radius, 2 * radius, 2 * radius);
+      if (dry) {
+        c.fillStyle = "#b16e2780";
+        c.beginPath();
+        c.ellipse(x, y, 0.58, 0.31, 0.5, 0, 7);
+        c.fill();
+      }
+    }
   }
   const focus = world.animals.find((a) => a.id === selected);
   if (focus) {
