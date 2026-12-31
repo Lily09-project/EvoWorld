@@ -1,3 +1,106 @@
+.pairTrend {
+  padding-top: 14px;
+  border-top: 1px solid #78949766;
+  margin-top: 14px;
+}
+.pairTrend h4 {
+  margin: 0 0 10px;
+}
+#compareSaves .pairTrend select {
+  width: auto;
+}
+.pairTrend canvas {
+  width: 100%;
+  height: auto;
+  border-radius: 12px;
+  margin-block: 12px;
+  display: block;
+}
+.pairTrend button {
+  margin-top: 8px;
+  max-width: 100%;
+}
+.pairTrend p {
+  font-variant-numeric: tabular-nums;
+}
+.saveRange {
+  border-top: 1px solid #78949766;
+  margin-top: 14px;
+  padding-top: 12px;
+}
+.saveRange h4 {
+  margin: 0 0 8px;
+}
+.saveRange div {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-block: 10px;
+}
+.saveRange span {
+  white-space: pre-line;
+  background: #153e50;
+  color: #efffff;
+  border-radius: 12px;
+  padding: 10px;
+  line-height: 1.65;
+  font-variant-numeric: tabular-nums;
+}
+.saveRange span:last-child {
+  background: #155349;
+}
+.saveRange small {
+  display: block;
+  margin-bottom: 10px;
+}
+#compareSaves {
+  background: var(--soft);
+  color: var(--ink);
+  padding: 14px;
+  border-radius: 14px;
+}
+#compareSaves > div {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin: 10px 0;
+}
+#compareSaves label {
+  flex-wrap: wrap;
+  margin: 0;
+}
+#compareSaves select {
+  width: 100%;
+  min-width: 0;
+}
+#compareSaves input {
+  min-width: 0;
+  flex: 1;
+  max-width: 100%;
+}
+#compareSaves output {
+  font-weight: 750;
+  display: block;
+  text-align: center;
+  margin: 8px;
+}
+#compareSaves table {
+  width: 100%;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+#compareSaves :is(th, td) {
+  padding: 5px 2px;
+}
+#compareSaves tbody tr:first-child > * {
+  background: #153e50;
+  color: #edffff;
+  font-weight: bold;
+}
+#compareSaves caption {
+  font-size: 0.86rem;
+  margin-bottom: 6px;
+}
 .wild {
   display: grid;
   gap: 12px;
@@ -99,4 +202,92 @@
   position: absolute;
   right: 16px;
   top: 16px;
+}
+.leadCounts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 6.5rem), 1fr));
+  gap: 4px;
+  margin-bottom: 8px;
+  padding: 8px 10px;
+  border-left: 3px solid currentColor;
+  background: #729b9b1a;
+  line-height: 1.7;
+  font-variant-numeric: tabular-nums;
+}
+.pairTrend button:disabled {
+  cursor: default;
+  opacity: 0.6;
+}
+.rangeTools:not([hidden]) {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 7rem), 1fr));
+  gap: 6px;
+  margin: 10px 0;
+}
+#compareSaves .rangeTools button {
+  margin: 0;
+  padding: 8px 4px;
+  line-height: 1.4;
+  min-height: 40px;
+}
+.trendJumps {
+  border-top: 1px solid #78949766;
+  margin-top: 14px;
+  padding-top: 14px;
+}
+.trendJumps div {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+#compareSaves .trendJumps button {
+  white-space: pre-line;
+  line-height: 1.55;
+  padding: 8px 3px;
+  background: #153e50;
+  color: #efffff;
+  border-radius: 10px;
+}
+#compareSaves .trendJumps button:nth-child(n + 3) {
+  background: #155349;
+}
+#compareSaves .trendJumps button:disabled {
+  opacity: 1;
+  background: #45565c;
+}
+.trendPin {
+  padding: 0 10px 10px;
+  margin-bottom: 12px;
+  border-radius: 10px;
+  background: #153e50;
+  color: #fff;
+}
+#compareSaves .trendPin button {
+  background: #ecf9ff;
+  color: #153e50;
+  margin: 8px 4px 8px 0;
+  padding: 7px 9px;
+  border-radius: 8px;
+}
+#compareSaves .trendPin button:disabled {
+  opacity: 1;
+  background: #b2c8d2;
+}
+.trendPin div {
+  line-height: 1.6;
+  font-variant-numeric: tabular-nums;
+}
+.trendPin a:not([hidden]) {
+  display: inline-block;
+  color: #97f4de;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  padding: 10px 0 2px;
+}
+#compareSaves .trendPin {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 5rem), 1fr));
+}
+.trendPin :is(div, a) {
+  grid-column: 1/-1;
 }
