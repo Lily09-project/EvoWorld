@@ -148,6 +148,7 @@ export function frame(w: World, detail = false) {
       ? {
           ...e,
           total: e.total,
+          latestFire: e.fires.at(-1),
           last: e.migrations.findLast((m) => m.reason !== "撤離"),
           migrations: detail ? e.migrations : [],
           fires: detail ? e.fires : [],

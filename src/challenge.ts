@@ -9,6 +9,9 @@ export const levels = {
 } as const;
 export type Difficulty = keyof typeof levels;
 export const challenges = {
+  balance: { title: "生態平衡", habitat: "grass", rain: 0.5 },
+  rescue: { title: "瀕危物種救援", habitat: "grass", rain: 0.5 },
+  custom: { title: "自訂挑戰", habitat: "grass", rain: 1 },
   drought: { title: "長期乾旱", habitat: "oasis", rain: 0.5 },
   scarcity: { title: "食物短缺", habitat: "sparse", rain: 0 },
   depletion: { title: "資源枯竭", habitat: "grass", rain: 0 },
@@ -23,6 +26,7 @@ export function challengeLog(id: Challenge, daily?: number) {
   const scenario = challenges[id];
   const config: Config = {
     ...defaults,
+    ...(id === "rescue" ? { ecology: true, count: 36 } : {}),
     ...(daily && id === "extreme" ? { seed: daily, daily: true } : {}),
     habitat: scenario.habitat,
     ...(id === "extreme"
@@ -65,12 +69,14 @@ export function grade(
   count: number,
   remaining: number,
   level: Difficulty,
+  end = challengeEnd,
+  success = tick >= end && count > 0,
 ) {
   const score =
-    Math.floor((Math.min(tick, challengeEnd) / challengeEnd) * 60) +
+    Math.floor((Math.min(tick, end) / end) * 60) +
     Math.min(30, Math.floor(count / 5)) +
     Math.floor((10 * remaining) / levels[level].feeds);
-  const won = tick >= challengeEnd && count > 0;
+  const won = success;
   return {
     score,
     rank: won ? (score >= 90 ? "S" : score >= 75 ? "A" : "B") : "C",
@@ -90,4 +96,63 @@ export function bestScore(id: Challenge, level: Difficulty, score?: number) {
   } catch {
     return undefined;
   }
+}
+
+export type Goal = { days: number; minimum: number; food: number };
+export function target(id: Challenge, custom?: Goal): Goal {
+  if (id === "custom") {
+    if (
+      !custom ||
+      ![custom.days, custom.minimum, custom.food].every(Number.isInteger) ||
+      custom.days < 1 ||
+      custom.days > 365 ||
+      custom.minimum < 1 ||
+      custom.minimum > 500 ||
+      custom.food < 0 ||
+      custom.food > 1000
+    )
+      throw Error("目標超出範圍");
+    return custom;
+  }
+  if (id === "balance") return { days: 30, minimum: 50, food: 50 };
+  if (id === "rescue") return { days: 20, minimum: 125, food: 0 };
+  return { days: 100, minimum: 1, food: 0 };
+}
+export function verdict(
+  id: Challenge,
+  g: Goal,
+  w: import("./engine.ts").World,
+  capped: boolean,
+) {
+  if (!w.animals.length) return "族群滅絕";
+  if (w.tick < g.days * DAY)
+    return capped ? "達族群上限，挑戰提前結束" : "進行中";
+  if (w.animals.length < g.minimum || w.food.size < g.food)
+    return "未達生存目標";
+  if (
+    id === "balance" &&
+    w.history
+      .slice(-5)
+      .some((r) => r.count < 50 || r.count > 300 || r.food < 50)
+  )
+    return "最後五天未能平衡";
+  if (
+    id === "rescue" &&
+    (!w.animals.some((a) => a.species === "hunter") ||
+      !w.animals.some((a) => a.species === "grazer"))
+  )
+    return "未能保住兩種生物";
+  return "挑戰成功";
+}
+export function surprise(seed: number): Config {
+  return {
+    ...defaults,
+    seed,
+    seasonal: true,
+    ecology: true,
+    disasters: true,
+    habitat: (["grass", "sparse", "oasis"] as const)[seed % 3],
+    count: 40 + (Math.floor(seed / 3) % 161),
+    mutation: (1 + (Math.floor(seed / 483) % 20)) / 100,
+  };
 }

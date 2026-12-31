@@ -1,0 +1,102 @@
+.wild {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: minmax(0, 1fr);
+}
+.wild :is(h2, h3, p) {
+  margin: 0;
+}
+.wild > div:not(.wildScene) {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+.wildScene {
+  position: relative;
+  overflow: hidden;
+  border-radius: 16px;
+  background: #143c50;
+}
+#wildStats {
+  padding: 12px;
+  background: #123846;
+  color: #edffcf;
+  border-radius: 12px;
+}
+.wild canvas#vista {
+  display: block;
+  width: 100%;
+  height: auto;
+  cursor: crosshair;
+}
+.wild canvas#overview {
+  position: absolute;
+  right: 2%;
+  bottom: 3%;
+  width: 22%;
+  height: auto;
+  box-shadow: 0 2px 9px #13263266;
+  border: 1px solid white;
+  cursor: pointer;
+}
+#genes {
+  white-space: pre-line;
+  background: var(--soft);
+  color: var(--ink);
+  padding: 10px;
+  border-radius: 12px;
+}
+#wildLog {
+  max-height: 160px;
+  overflow: auto;
+}
+.wild select {
+  max-width: 100%;
+  min-height: 40px;
+}
+.wild label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.wild ol {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+#populationLines {
+  width: 100%;
+  height: auto;
+  border-radius: 14px;
+}
+#slots > div {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 12px 0;
+}
+#slots img {
+  width: 76px;
+  border-radius: 9px;
+}
+#leaveWild {
+  display: none;
+}
+.wildScene:is(:fullscreen, .expanded) {
+  position: fixed;
+  inset: 0;
+  z-index: 99;
+  display: grid;
+  place-items: center;
+  border-radius: 0;
+}
+.wildScene:is(:fullscreen, .expanded) #vista {
+  width: min(100vw, 160dvh);
+}
+.wildScene:is(:fullscreen, .expanded) #leaveWild {
+  display: block;
+  position: absolute;
+  right: 16px;
+  top: 16px;
+}

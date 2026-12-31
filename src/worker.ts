@@ -22,10 +22,10 @@ import {
 import type { Log } from "./session.ts";
 import { canPack, know, pack, type Known } from "./packed.ts";
 import {
-  challengeEnd,
+  target,
+  verdict,
   challenges,
   challengeLog,
-  challengeResult,
   levels,
   type Difficulty,
   type Challenge,
@@ -42,8 +42,8 @@ let marks: Snapshot[] = [],
   known: Known[] = [];
 let level: Difficulty = "normal";
 let challenge: Challenge | null = null;
-const outcome = () =>
-  challengeResult(log.tick, worlds[0].animals.length, finished(worlds[0]));
+let goal = target("drought");
+const outcome = () => verdict(challenge!, goal, worlds[0], finished(worlds[0]));
 function mark() {
   if (log.tick && log.tick % (5 * DAY) === 0) {
     marks.push(checkpoint(worlds, log.tick, log.commands.length));
@@ -52,7 +52,7 @@ function mark() {
 }
 // A deadline keeps the worker answering clicks when a large population cannot keep up with the clock.
 function progress(to: number, deadline = Infinity) {
-  if (challenge) to = Math.min(to, challengeEnd);
+  if (challenge) to = Math.min(to, goal.days * DAY);
   while (
     log.tick < to &&
     !worlds.every(finished) &&
@@ -96,6 +96,7 @@ function emit(force = false, analysis = false, environment = false) {
       archives: archives.map((a) => a.tick),
       challenge: challenge && {
         id: challenge,
+        goal,
         daily: log.config.daily ? log.config.seed : undefined,
         level,
         remaining:
@@ -154,6 +155,7 @@ self.onmessage = ({ data: m }) => {
       case "challenge": {
         if (!Object.hasOwn(challenges, m.id)) return;
         saveBranch();
+        goal = target(m.id, m.goal);
         restore(challengeLog(m.id, m.daily));
         challenge = m.id;
         level = Object.hasOwn(levels, m.level) ? m.level : "normal";

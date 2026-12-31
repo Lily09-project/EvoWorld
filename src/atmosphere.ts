@@ -3,6 +3,7 @@ import { DAY, H, W, coast, random } from "./engine.ts";
 export type TrailPoint = { x: number; y: number };
 export type Atmosphere = {
   cues?: { x: number; y: number; tick: number; kind: string }[];
+  cold?: boolean;
   motion: boolean;
   trail: TrailPoint[];
 };
@@ -113,6 +114,70 @@ export function paintTrail(
     c.moveTo(trail[i - 1].x, trail[i - 1].y);
     c.lineTo(trail[i].x, trail[i].y);
     c.stroke();
+  }
+  c.restore();
+}
+
+export function effects(
+  c: CanvasRenderingContext2D,
+  tick: number,
+  weather: Atmosphere,
+  env: import("./session.ts").Frame["env"],
+  rain: number,
+) {
+  c.save();
+  const time = weather.motion ? tick : 0;
+  for (let i = 0; i < 160; i++) {
+    const x = random(88, 0, i, 1) * W,
+      y = random(88, 0, i, 2) * H;
+    if (coast(x, y) < -0.13) {
+      const phase = Math.sin(time / 12 + i);
+      c.fillStyle = "rgba(242,255,230," + (0.22 + 0.2 * phase) + ")";
+      c.fillRect(x + phase * 0.7, y, 1.8 + phase, 0.14);
+      if (i % 5 === 0) {
+        const r = (time / 45 + i * 0.3) % 2;
+        c.strokeStyle = "rgba(200,255,255," + (0.45 - 0.2 * r) + ")";
+        c.lineWidth = 0.12;
+        c.beginPath();
+        c.ellipse(x, y, r, r * 0.44, 0, 0, 7);
+        c.stroke();
+      }
+    } else if (rain < 1) {
+      c.strokeStyle = "#90542470";
+      c.lineWidth = 0.12;
+      c.beginPath();
+      c.moveTo(x, y);
+      c.lineTo(x + 0.5, y + 0.8);
+      c.lineTo(x + 0.3, y + 1.4);
+      c.lineTo(x + 1, y + 2);
+      c.stroke();
+    }
+    if (weather.cold) {
+      c.fillStyle = "#ffffffcc";
+      c.beginPath();
+      c.arc(x + Math.sin(i + time / 12), (y + time * 0.2) % H, 0.22, 0, 7);
+      c.fill();
+    }
+  }
+  if (weather.cold) {
+    c.fillStyle = "#c7eeff44";
+    c.fillRect(0, 0, W, H);
+  }
+  const fire = env?.latestFire;
+  if (fire && tick - fire.tick < DAY * 2) {
+    for (let i = 0; i < 18; i++) {
+      const rise = (time / 5 + i * 2.6) % 16;
+      c.fillStyle = rise < 4 ? "#ff8c3280" : "#493c3650";
+      c.beginPath();
+      c.arc(
+        fire.x + 5 * Math.sin(i) + rise * 0.25,
+        fire.y - rise,
+        1 + rise * 0.13,
+        0,
+        7,
+      );
+      c.fill();
+    }
   }
   c.restore();
 }

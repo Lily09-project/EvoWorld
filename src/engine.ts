@@ -195,8 +195,10 @@ export function setFood(w: World, i: number, on: boolean) {
     bucket.delete(i);
   }
 }
-export function nearest(w: World, a: Animal) {
-  let best = a.sight * a.sight,
+export function nearest(w: World, a: Animal, density?: { food: number }) {
+  const radius2 = a.sight * a.sight;
+  let food = 0,
+    best = radius2,
     target = -1;
   for (
     let by = Math.max(0, Math.floor((a.y - a.sight) / 10));
@@ -211,6 +213,8 @@ export function nearest(w: World, a: Animal) {
       for (const i of w.patches[bx + by * 16]) {
         const d =
           ((i % W) + 0.5 - a.x) ** 2 + (Math.floor(i / W) + 0.5 - a.y) ** 2;
+        // Density includes food behind obstacles, even when it cannot be targeted.
+        if (density && d <= radius2) food++;
         if (d < best || (d === best && (target < 0 || i < target))) {
           if (w.env && !clearPath(w, a, (i % W) + 0.5, Math.floor(i / W) + 0.5))
             continue;
@@ -220,6 +224,7 @@ export function nearest(w: World, a: Animal) {
       }
     }
   }
+  if (density) density.food = food;
   return target;
 }
 function report(w: World) {
@@ -347,7 +352,7 @@ function event(w: World, label: string) {
   w.events.length = Math.min(w.events.length, 60);
 }
 function fire(w: World, x: number, y: number) {
-  const t = terrain(w.config.seed);
+  const t = w.studioCover ?? terrain(w.config.seed);
   let lost = 0;
   for (const i of w.food) {
     if (
@@ -360,7 +365,7 @@ function fire(w: World, x: number, y: number) {
   }
   w.env!.fires.push({ tick: w.tick, x, y, lost });
   w.flow.removed += lost;
-  editPlants(w, -lost);
+  if (w.ecology) editPlants(w, -lost);
   event(w, "野火 · 損失 " + lost + " 株");
 }
 export function apply(w: World, action: Action) {
@@ -488,21 +493,19 @@ function child(w: World, a: Animal) {
     );
   return baby;
 }
-function neural(w: World, a: Animal, dx: number, dy: number) {
+function neural(
+  w: World,
+  a: Animal,
+  dx: number,
+  dy: number,
+  nearby: Animal[][],
+  food: number,
+) {
   const cos = Math.cos(a.angle),
     sin = Math.sin(a.angle);
   const radius2 = a.sight ** 2;
-  let neighbors = 0,
-    food = 0;
-  // The density signals saturate at six. Skip distant food buckets and
-  // stop counting at saturation without changing input values or RNG order.
-  for (const b of w.animals)
-    if (
-      a !== b &&
-      (a.x - b.x) ** 2 + (a.y - b.y) ** 2 <= radius2 &&
-      ++neighbors === 6
-    )
-      break;
+  let neighbors = 0;
+  // Neighbor density saturates at six.
   scan: for (
     let by = Math.max(0, Math.floor((a.y - a.sight) / 10));
     by <= Math.min(9, Math.floor((a.y + a.sight) / 10));
@@ -513,13 +516,16 @@ function neural(w: World, a: Animal, dx: number, dy: number) {
       bx <= Math.min(15, Math.floor((a.x + a.sight) / 10));
       bx++
     ) {
-      for (const i of w.patches[bx + 16 * by]) {
-        if (
-          ((i % W) + 0.5 - a.x) ** 2 + (Math.floor(i / W) + 0.5 - a.y) ** 2 <=
-            radius2 &&
-          ++food === 6
-        )
-          break scan;
+      const bucket = bx + 16 * by;
+      if (nearby[bucket]) {
+        for (const b of nearby[bucket]) {
+          if (
+            a !== b &&
+            (a.x - b.x) ** 2 + (a.y - b.y) ** 2 <= radius2 &&
+            ++neighbors === 6
+          )
+            break scan;
+        }
       }
     }
   }
@@ -535,23 +541,28 @@ function neural(w: World, a: Animal, dx: number, dy: number) {
     Math.min(1, neighbors / 6),
     Math.min(1, edge / a.sight),
   ];
-  const {
-    outputs: [turn, speed],
-  } = network(inputs, a.weights);
+  const outputs = network(inputs, a.weights).outputs;
+  const turn = outputs[0],
+    speed = outputs[1];
   a.inferred = w.tick;
-  a.decision = [...inputs, turn, (speed + 1) / 2];
+  inputs.push(turn, (speed + 1) / 2);
+  a.decision = inputs;
   a.angle += turn * 0.55;
   a.v = (a.speed * (speed + 1)) / 2;
 }
 export function network(inputs: number[], weights: number[]) {
   if (inputs.length !== 8 || weights.length !== 68) throw Error("網路維度錯誤");
   let cursor = 0;
-  const layer = (values: number[], size: number) =>
-    Array.from({ length: size }, () => {
+  const layer = (values: number[], size: number) => {
+    const result = [];
+    for (let i = 0; i < size; i++) {
       let sum = weights[cursor++];
-      for (const x of values) sum += weights[cursor++] * x;
-      return Math.tanh(sum);
-    });
+      for (let j = 0; j < values.length; j++)
+        sum += weights[cursor++] * values[j];
+      result.push(Math.tanh(sum));
+    }
+    return result;
+  };
   const hidden = layer(inputs, 6);
   return { hidden, outputs: layer(hidden, 2) };
 }
@@ -571,6 +582,8 @@ export function ledger(id: number) {
   };
 }
 export type StepObserver = {
+  adjustPace?(w:World):void;
+  ate?(a:Animal):void;
   escape(a: Animal, cost: number): void;
   steer(w: World, hunts: ReturnType<typeof steer>): void;
   forage(a: Animal, distance: number): void;
@@ -606,15 +619,27 @@ export function step(
   w.flow.added += w.food.size - previousPlants;
   if (w.ecology) beginStep(w, w.food.size - previousPlants);
   const claims = new Map<number, { animal: Animal; d: number }>();
+  // Positions stay fixed throughout the decision phase. Build at most one
+  // spatial index per tick, only when an animal needs neural inference.
+  let nearby: Animal[][] | undefined;
+  const density = w.config.brain ? { food: 0 } : undefined;
   for (const a of w.animals) {
     if (a.species === "hunter") continue;
     if (w.config.brain) a.fleeing = false;
     if (tick % 5 === 1 || (a.target >= 0 && !w.food.has(a.target))) {
-      a.target = nearest(w, a);
+      a.target = nearest(w, a, density);
       const dx = a.target < 0 ? 0 : (a.target % W) + 0.5 - a.x,
         dy = a.target < 0 ? 0 : Math.floor(a.target / W) + 0.5 - a.y;
-      if (w.config.brain) neural(w, a, dx, dy);
-      else {
+      if (density) {
+        if (!nearby) {
+          nearby = [];
+          for (const b of w.animals) {
+            const cell = Math.floor(b.x / 10) + 16 * Math.floor(b.y / 10);
+            (nearby[cell] ??= []).push(b);
+          }
+        }
+        neural(w, a, dx, dy, nearby, density.food);
+      } else {
         a.v = a.speed;
         if (a.target >= 0) a.angle = Math.atan2(dy, dx);
         else if (tick % 10 === 1 && random(seed, tick, a.id, 3) < a.turn)
@@ -626,6 +651,7 @@ export function step(
     if (tick % 100 === 1) decide(w);
     for (const a of w.animals) if (a.goal !== undefined) guide(w, a);
   }
+  observer?.adjustPace?.(w);
   const observed = trace ? w.animals.find((a) => a.id === trace.id) : undefined;
   const initial = observed?.energy;
   const hunt = w.ecology ? steer(w, observer?.escape) : undefined;
@@ -694,6 +720,7 @@ export function step(
       claims.set(i, { animal: a, d });
   }
   for (const [i, { animal }] of claims) {
+    observer?.ate?.(animal);
     const before = animal.energy;
     if (w.ecology) graze(w, animal);
     else animal.energy = Math.min(120, animal.energy + 18);

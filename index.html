@@ -148,6 +148,10 @@
       <div id="population-alert" role="status" hidden></div>
       <div class="layout">
         <div class="field">
+          <div class="film-tools">
+            <span id="caption-film"></span
+            ><button id="exit-film">結束觀察</button>
+          </div>
           <div class="worlds">
             <section>
               <canvas id="A" aria-label="A 島"></canvas><b id="labelA"></b>
@@ -224,7 +228,10 @@
       </section>
       <nav id="lab" class="extras" aria-label="實驗室">
         <button id="challenge-menu" type="button">生存挑戰</button>
-        <button id="journal">探索手冊</button
+        <button id="cinema">電影觀察</button
+        ><button id="surprise">隨機世界</button
+        ><button id="wild">野境遠征</button
+        ><button id="journal">探索手冊</button
         ><button id="insights">統計分析</button><button id="tree">家族樹</button
         ><button id="expedition">季節實驗</button
         ><button id="neuroDemo">神經實驗</button
@@ -244,7 +251,7 @@
       >
         <strong id="challenge-status"></strong>
         <span id="challenge-food" aria-hidden="true"></span>
-        <span id="challenge-change"></span>
+        <span id="mission"></span><span id="challenge-change"></span>
         <progress
           id="challenge-progress"
           max="100"
@@ -255,6 +262,16 @@
         <button id="challenge-retry" type="button">重試同一情境</button>
         <button id="challenge-leave" type="button">回到自由模擬</button>
         <div id="challenge-score" role="status" hidden></div>
+        <div id="record-view" hidden>
+          <canvas
+            id="run-plot"
+            role="img"
+            aria-label="每日族群對照"
+            width="640"
+            height="170"
+          ></canvas
+          ><button id="share-run">下載挑戰紀念卡</button>
+        </div>
         <details id="challenge-review">
           <summary>每十天回顧</summary>
           <p>括號內為這十天的族群增減。</p>
